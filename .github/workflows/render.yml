@@ -72,6 +72,7 @@ jobs:
           gh release download assets -R "$GITHUB_REPOSITORY" -p veh.zip -p motions.zip
           unzip -q veh.zip -d assets && mkdir motions && unzip -q motions.zip -d motions
       - name: Render
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
