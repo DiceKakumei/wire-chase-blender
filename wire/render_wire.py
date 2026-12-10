@@ -193,6 +193,9 @@ def set_wires(t, st, actors, extra):
     """ワイヤーを張る(2人の姿勢が決まってから)。 extra = 切れたワイヤーの端2本と火花"""
     cutA, cutB, spark = extra
     cutA.hide_render = cutB.hide_render = True; spark.hide_render = True
+    if abs(t - ST.CUT_T) < 0.35:                                        # 手刀の前後はBの手をAのワイヤー上へ寄せる(切る点を手に合わせる)
+        armB = actors['B'][1]; bh = hand_w(armB); w = 0.5 + 0.5 * math.cos(math.pi * (t - ST.CUT_T) / 0.35)
+        armB.matrix_world = Matrix.Translation((cut_point(bh) - bh) * w) @ armB.matrix_world; bpy.context.view_layer.update()
     for who in 'AB':
         rig, arm, wire, wire2 = actors[who]; s = st[who]; hw = hand_w(arm)
         if s.get('anchor') is not None: set_wire(wire, hw, s['anchor'])
@@ -209,7 +212,7 @@ def set_wires(t, st, actors, extra):
         set_wire(cutA, hw, hw + (c - h0) * (1 - 0.5 * k) + Vector((0, 0, 1.0 * k)), claw=False)   # 落ちるAの手から上へなびく
         set_wire(cutB, anc, c + Vector((0, 0, -3.0 * k)) + (anc - c) * 0.4 * k, claw=False)
     if abs(t - ST.CUT_T) < 0.15:                                        # 切れる瞬間の火花はBの手に
-        spark.location = hand_w(actors['B'][1]); spark.scale = (0.5, 0.5, 0.5); spark.hide_render = False
+        spark.location = hand_w(actors['B'][1]); spark.scale = (0.22, 0.22, 0.22); spark.hide_render = False
 
 
 def cut_point(bh):

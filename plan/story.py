@@ -105,7 +105,7 @@ def A(t):
         if r[10] == 2:
             v = CARS[0]
             f = r[1:4] - np.array([0, 0, HAND_FEET]); g = REAR(t) - f
-            return dict(feet=f, yaw=math.atan2(g[0], g[1]) - 0.5 if t >= 5.6 else 0.0,     # 狙うときはトラックの荷台の角へ向く
+            return dict(feet=f, yaw=math.atan2(g[0], g[1]) - 0.2 if t >= 5.6 else 0.0,     # 狙うときはトラックの荷台の角へ向く
                         pose='guard' if t < 5.6 else ('aim' if t < A_JUMP_T else 'fly'), hand=None, anchor=None)
         return _hang(r)
     if t < A_JUMP2_T:
