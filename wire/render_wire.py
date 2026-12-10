@@ -176,6 +176,10 @@ def pose_actor(who, t, A, clips, RUN):
         grip = P['hand.R'] + (P['hand.R'] - P['forearm.R']).normalized() * 0.08
         Rm = Vector((0, 0, 1)).rotation_difference(up).to_matrix().to_4x4() @ Matrix.Rotation(yaw, 4, 'Z')
         arm.matrix_world = Matrix.Translation(Vector(s['hand'])) @ Rm @ Matrix.Translation(-grip)
+    elif s.get('hdir') is not None:                                      # ワイヤーが切れた直後: ぶら下がりの向きのまま
+        grip = P['hand.R'] + (P['hand.R'] - P['forearm.R']).normalized() * 0.08
+        Rm = Vector((0, 0, 1)).rotation_difference(Vector(s['hdir']).normalized()).to_matrix().to_4x4() @ Matrix.Rotation(yaw, 4, 'Z')
+        arm.matrix_world = Matrix.Translation(Vector(s['hand'])) @ Rm @ Matrix.Translation(-grip)
     elif s.get('up') is not None:                                        # 壁に横向きに立つ: 体の軸=壁の法線
         Rm = Vector((0, 0, 1)).rotation_difference(Vector(s['up']).normalized()).to_matrix().to_4x4() @ Matrix.Rotation(yaw, 4, 'Z')
         arm.matrix_world = Matrix.Translation(feet) @ Rm
@@ -210,8 +214,9 @@ def set_wires(t, st, actors, extra):
         h0, anc = Vector(sA['cut'][0]), Vector(sA['cut'][1]); k = (t - ST.CUT_T) / 0.6
         hw = hand_w(actors['A'][1]); c = hand_w(actors['B'][1])   # 切れ目=Bの手刀の位置
         set_wire(cutA, hw, hw + (c - h0) * (1 - 0.5 * k) + Vector((0, 0, 1.0 * k)), claw=False)   # 落ちるAの手から上へなびく
-        set_wire(cutB, anc, c + Vector((0, 0, -3.0 * k)) + (anc - c) * 0.4 * k, claw=False)
-    if abs(t - ST.CUT_T) < 0.15:                                        # 切れる瞬間の火花はBの手に
+        kb = min(1.0, (t - ST.CUT_T) / 0.25)                            # 支点側は素早く跳ね戻って垂れる
+        set_wire(cutB, anc, c + (anc - c) * 0.5 * kb + Vector((0, 0, -3.0 * kb)), claw=False)
+    if abs(t - ST.CUT_T) < 0.05:                                        # 切れる瞬間の火花はBの手に
         spark.location = hand_w(actors['B'][1]); spark.scale = (0.22, 0.22, 0.22); spark.hide_render = False
 
 

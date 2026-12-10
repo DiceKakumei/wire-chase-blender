@@ -119,7 +119,9 @@ def A(t):
     if t < 26.75:   # 落ちる
         dt = t - CUT_T; h = h0 + v0 * dt + 0.5 * G * dt * dt
         u0 = _hang(p0)['feet'] - h0                                   # 切れた瞬間の体の向き(ワイヤー沿い)から、0.3秒で真下へ
-        u = _sm(u0, np.array([0, 0, -HAND_FEET]), CUT_T, CUT_T + 0.3, t)
+        if t < CUT_T + 0.2:   # 切れてすぐは、ぶら下がりの姿勢のまま手から落ち始める(姿勢が1コマで飛ばないように)
+            hs = _hang(p0); return dict(feet=h + u0, yaw=hs['yaw'], pose='hang', hand=h, anchor=None, hdir=-u0 / np.linalg.norm(u0), cut=(h0, p0[7:10]))
+        u = _sm(u0, np.array([0, 0, -HAND_FEET]), CUT_T + 0.2, CUT_T + 0.5, t)
         return dict(feet=h + u, yaw=0.0, pose='fall', hand=None, anchor=None, cut=(h0, p0[7:10]))
     if t < 28.3:    # 別の壁へ撃って振り上がり、屋上へ
         dt = 26.75 - CUT_T; h1 = h0 + v0 * dt + 0.5 * G * dt * dt
