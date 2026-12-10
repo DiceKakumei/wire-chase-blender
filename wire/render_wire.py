@@ -27,7 +27,7 @@ COLOR = dict(A=(0.80, 0.81, 0.83), B=(0.035, 0.035, 0.04))     # A=明るい灰�
 # ポーズ -> (Mixamoの動き(ファイル名の小文字), 再生のしかた)。 loop / once / ('fix', 割合)
 P2C = {
     'kneel': ('kneeling', 'loop'), 'stand': ('mma idle', 'loop'), 'guard': ('mma idle', 'loop'),
-    'crouch': ('mid-air falling to a hard landing', ('fix', 0.8)), 'punch': ('punch combo', 'once'),
+    'crouch': ('mid-air falling to a hard landing', ('fix', 0.7)), 'punch': ('punch combo', 'once'),
     'kick': ('mma kick', 'once'), 'fall': ('stumble backwards', 'once'), 'lie': ('falling flat on face', ('fix', 1.0)),
     'aim': ('shooting pistol', ('fix', 0.55)), 'jump': ('standing jump running', ('fix', 0.45)),
     'look': ('nervously looking around left to right -  loop', 'loop'), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
@@ -94,7 +94,7 @@ def build_actor(name):
             bs = next(nd for nd in m2.node_tree.nodes if nd.type == 'BSDF_PRINCIPLED')
             src = bs.inputs['Base Color']
             mx = m2.node_tree.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'
-            mx.blend_type = 'MULTIPLY' if name == 'B' else 'MIX'; mx.inputs[0].default_value = 1.0 if name == 'B' else 0.65
+            mx.blend_type = 'MULTIPLY' if name == 'B' else 'MIX'; mx.inputs[0].default_value = 1.0 if name == 'B' else 0.85
             mx.inputs[7].default_value = (*COLOR[name], 1)
             if src.links: m2.node_tree.links.new(src.links[0].from_socket, mx.inputs[6])
             else: mx.inputs[6].default_value = src.default_value
@@ -203,7 +203,7 @@ def set_wires(t, st, actors, extra):
     if sA.get('cut') is not None and t - ST.CUT_T < 0.6:              # Bの手刀で切れたワイヤー: 手側と支点側の2本が垂れる
         h0, anc = Vector(sA['cut'][0]), Vector(sA['cut'][1]); k = (t - ST.CUT_T) / 0.6
         hw = hand_w(actors['A'][1]); d = (anc - h0).normalized()
-        set_wire(cutA, hw, hw + d * 2.6 * (1 - 0.4 * k) + Vector((0, 0, -0.9 * k)), claw=False)
+        set_wire(cutA, hw, hw + Vector((0, 0, 2.0)) + d * 0.6 * (1 - 0.4 * k) + Vector((0, 0, -0.9 * k)), claw=False)
         mid = anc + (h0 - anc) * 0.6
         set_wire(cutB, anc, mid + Vector((0, 0, -3.0 * k)) + (anc - mid) * 0.4 * k, claw=False)
     if abs(t - ST.CUT_T) < 0.09:                                        # 切れる瞬間の火花(Aのワイヤー上の、Bの右手に一番近い点)
@@ -227,6 +227,22 @@ def night_world(sc):
     lp = nt.nodes.new('ShaderNodeLightPath'); mix = nt.nodes.new('ShaderNodeMixShader')
     nt.links.new(lp.outputs['Is Camera Ray'], mix.inputs[0]); nt.links.new(bg.outputs[0], mix.inputs[1]); nt.links.new(cam_bg.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], out.inputs['Surface'])
+
+
+def roof_props(R):
+    """屋上が平らな床だけに見えないよう、縁の手すり壁と室外機を置く(戦う所 x93〜99, y674〜678 は空ける)"""
+    m = bpy.data.materials.new('roofprop'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (0.32, 0.32, 0.33, 1); b.inputs['Roughness'].default_value = 0.85
+    z = R['z']; e = 0.6
+    boxes = [((R['x0'] + R['x1']) / 2, R['y0'] + e, z + 0.5, R['x1'] - R['x0'] - 2 * e, 0.25, 1.0),
+             ((R['x0'] + R['x1']) / 2, R['y1'] - e, z + 0.5, R['x1'] - R['x0'] - 2 * e, 0.25, 1.0),
+             (R['x0'] + e, (R['y0'] + R['y1']) / 2, z + 0.5, 0.25, R['y1'] - R['y0'] - 2 * e, 1.0),
+             (R['x1'] - e, (R['y0'] + R['y1']) / 2, z + 0.5, 0.25, R['y1'] - R['y0'] - 2 * e, 1.0),
+             (101.5, 682.0, z + 0.55, 1.3, 0.8, 1.1), (103.2, 682.0, z + 0.55, 1.3, 0.8, 1.1),
+             (89.0, 684.0, z + 0.55, 1.3, 0.8, 1.1), (102.5, 690.0, z + 1.5, 3.0, 3.0, 3.0)]
+    for i, (x, y, cz, sx, sy, sz) in enumerate(boxes):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, cz)); o = bpy.context.active_object
+        o.name = 'roofprop%d' % i; o.scale = (sx, sy, sz); o.data.materials.append(m)
 
 
 def make_spark():
@@ -316,6 +332,7 @@ def main():
     import city
     city.build(CR)
     R = WD.ROOF; clear_box((R['x0'] + 0.5, R['y0'] + 0.5, R['z'] - 0.1), (R['x1'] - 0.5, R['y1'] - 0.5, R['z'] + 12))
+    roof_props(R)
     # 車
     protos = {n: CR.build_proto(n) for n in ('veh_sedan', 'veh_suv', 'veh_hatch', 'veh_truck')}
     cars = [CR.instance(protos[c['kind']], 'Car%d' % i, color=CR.SUV_VARS[i % len(CR.SUV_VARS)]) for i, c in enumerate(WD.CARS)]
@@ -329,7 +346,7 @@ def main():
     RUN = {who: runs(who) for who in 'AB'}
     extra = (make_wire('cutA'), make_wire('cutB'), make_spark())
     rims = {'A': make_light('rimA', 'SPOT', (0.75, 0.85, 1.0)), 'B': make_light('rimB', 'SPOT', (0.95, 0.93, 0.9))}
-    fill = make_light('fill', 'SPOT', (0.85, 0.88, 1.0), 1.5); fill.data.spot_size = math.radians(30)
+    fill = make_light('fill', 'SPOT', (0.85, 0.88, 1.0), 1.5); fill.data.spot_size = math.radians(30); fill.data.use_shadow = False   # 影の向きは屋上の灯り1つにそろえる
     roof_lamp = make_light('roof_lamp', 'AREA', (1.0, 0.86, 0.68)); roof_lamp.data.size = 1.2; roof_lamp.data.energy = CR.P.get('roof_w', 2500.0)
     aim_at(roof_lamp, Vector((101.5, 682.0, 24.0)), Vector((95.5, 675.5, 19.0)))      # 屋上の塔屋の灯り(戦う所を斜め上から)
     camd = bpy.data.cameras.new('Cam'); camd.sensor_fit = 'HORIZONTAL'; camd.sensor_width = 36.0; camd.clip_start = 0.05; camd.clip_end = 9000
