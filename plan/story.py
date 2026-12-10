@@ -89,7 +89,7 @@ def B(t):
             p, _ = _arc(B_WALL, mid - np.array([0, 0, 1.2]), T_WALL + 0.15, CUT_T, t, 1.0); pose = 'fly'
         else:
             p, _ = _arc(mid - np.array([0, 0, 1.2]), B_ROOF, CUT_T, 27.6, t, 6.0); pose = 'fly'
-        if abs(t - CUT_T) < 0.12: pose = 'punch'
+        if abs(t - CUT_T) < 0.12: pose = 'fly'      # 腕を伸ばした手刀(punchだと手が顔の前に来て光る)
         return dict(feet=p, yaw=0.3, pose=pose, hand=None, anchor=None)
     return _rooftop('B', t)
 
