@@ -314,6 +314,7 @@ def main():
     for i in range(0, len(argv) - 1, 2): a[argv[i].lstrip('-')] = argv[i + 1]
     CR.P.update(dict(city_kit=1, kit_hour=19.0, motion_blur=1, shutter=0.25))
     CR.P.update(json.loads(a['params'] or '{}'))
+    if CR.P.get('aim_clip'): P2C['aim'] = (CR.P['aim_clip'], ('fix', CR.P.get('aim_fix', 0.5)))   # 狙う姿勢の試し描き用
     frames = CR.parse_frames(a['frames']); w, h = (int(v) for v in a['res'].split('x'))
     os.makedirs(a['out'], exist_ok=True); T0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
