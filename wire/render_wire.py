@@ -27,7 +27,7 @@ COLOR = dict(A=(0.80, 0.81, 0.83), B=(0.035, 0.035, 0.04))     # A=明るい灰�
 # ポーズ -> (Mixamoの動き(ファイル名の小文字), 再生のしかた)。 loop / once / ('fix', 割合)
 P2C = {
     'kneel': ('kneeling', 'loop'), 'stand': ('mma idle', 'loop'), 'guard': ('mma idle', 'loop'),
-    'crouch': ('mid-air falling to a hard landing', ('fix', 0.62)), 'punch': ('punch combo', 'once'),
+    'crouch': ('mid-air falling to a hard landing', ('fix', 0.8)), 'punch': ('punch combo', 'once'),
     'kick': ('mma kick', 'once'), 'fall': ('stumble backwards', 'once'), 'lie': ('falling flat on face', ('fix', 1.0)),
     'aim': ('shooting pistol', ('fix', 0.55)), 'jump': ('standing jump running', ('fix', 0.45)),
     'look': ('nervously looking around left to right -  loop', 'loop'), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
@@ -48,6 +48,7 @@ def state(who, t):
     if who == 'A' and ST.A_JUMP_T <= t < ST.A_LAND_T: air = True
     key = s['pose']
     if air and key == 'kick': clip = ('flying kick', ('fix', 0.45))
+    elif who == 'A' and air and key == 'fall' and ST.CUT_T <= t < 26.75: clip = ('flying back death', ('fix', 0.25))   # 切られて背中から落ちる
     elif air and key in ('fall', 'punch'): clip = ('mid-air falling idle', 'loop')
     elif who == 'B' and key in ('fall', 'lie') and t > 33.0: clip = ('flying back death', 'once')
     else: clip = P2C[key]
@@ -196,13 +197,13 @@ def set_wires(t, st, actors, extra):
         wt = s.get('wire_to')
         if wt is not None and who == 'A' and t >= 32.9:                # Bの右足首に掛ける
             ob = actors['B'][1]; wt = ob.matrix_world @ ob.pose.bones['foot.R'].head
-        if wt is not None: set_wire(wire2, hw, wt)
+        if wt is not None: set_wire(wire2, hw, wt, claw=not (who == 'A' and t >= 32.9))   # 足首に巻くので先の玉は出さない
         else: set_wire(wire2, hw, hw)
     sA = st['A']
     if sA.get('cut') is not None and t - ST.CUT_T < 0.6:              # Bの手刀で切れたワイヤー: 手側と支点側の2本が垂れる
         h0, anc = Vector(sA['cut'][0]), Vector(sA['cut'][1]); k = (t - ST.CUT_T) / 0.6
         hw = hand_w(actors['A'][1]); d = (anc - h0).normalized()
-        set_wire(cutA, hw, hw + d * 1.4 * (1 - 0.5 * k) + Vector((0, 0, -0.9 * k)), claw=False)
+        set_wire(cutA, hw, hw + d * 2.6 * (1 - 0.4 * k) + Vector((0, 0, -0.9 * k)), claw=False)
         mid = anc + (h0 - anc) * 0.6
         set_wire(cutB, anc, mid + Vector((0, 0, -3.0 * k)) + (anc - mid) * 0.4 * k, claw=False)
     if abs(t - ST.CUT_T) < 0.09:                                        # 切れる瞬間の火花(Aのワイヤー上の、Bの右手に一番近い点)
@@ -234,7 +235,7 @@ def make_spark():
     rnd = random.Random(3); vs = []; fs = []
     for k in range(26):
         d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.4, 1))).normalized()
-        a = d * rnd.uniform(0.05, 0.2); b = d * rnd.uniform(0.3, 0.75); side = d.orthogonal().normalized() * 0.006
+        a = d * rnd.uniform(0.03, 0.1); b = d * rnd.uniform(0.15, 0.45); side = d.orthogonal().normalized() * 0.006
         i = len(vs); vs += [a - side, a + side, b + side, b - side]; fs.append((i, i + 1, i + 2, i + 3))
     me = bpy.data.meshes.new('spark'); me.from_pydata([tuple(v) for v in vs], [], fs)
     m = bpy.data.materials.new('spark'); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']

@@ -66,12 +66,12 @@ def _key(keys, t):
     return k0[1], k0[2], k0[3], k0[4]
 
 # 荷台の上(トラック基準 dy=前へ, dx=右へ)。B は前、A は後ろ。yaw: 0=前(+y), pi=後ろ
-B_ROOFKEYS = [(0.0, 0.6, 0.0, 'look', 0.0), (8.75, 0.6, 0.0, 'look', 0.0), (9.0, 0.6, 0.0, 'stand', math.pi),
-              (10.0, 0.4, 0.0, 'guard', math.pi), (12.6, 0.2, 0.0, 'guard', math.pi), (13.0, 0.3, 0.0, 'guard', math.pi),
+B_ROOFKEYS = [(0.0, 0.6, 0.0, 'look', math.pi * 0.85), (8.75, 0.6, 0.0, 'look', math.pi * 0.85), (9.0, 0.6, 0.0, 'look', math.pi),
+              (10.0, 0.4, 0.0, 'guard', math.pi), (12.6, 0.2, 0.0, 'guard', math.pi), (12.68, 0.25, 0.0, 'fall', math.pi), (13.0, 0.45, 0.0, 'guard', math.pi),
               (13.7, 0.1, 0.0, 'kick', math.pi), (14.1, 0.4, 0.0, 'guard', math.pi), (16.6, 0.6, 0.2, 'aim', math.pi / 2),
               (18.3, 0.6, 0.2, 'crouch', 0.3)]
 A_ROOFKEYS = [(A_LAND_T, -2.74, 0.3, 'crouch', 0.0), (9.4, -2.5, 0.0, 'guard', 0.0), (12.2, -1.6, 0.0, 'guard', 0.0),
-              (12.4, -0.75, 0.0, 'punch', 0.0), (13.0, -1.3, 0.0, 'guard', 0.0), (13.7, -1.5, 0.0, 'guard', 0.0),
+              (12.4, -0.5, 0.0, 'punch', 0.0), (13.0, -1.3, 0.0, 'guard', 0.0), (13.7, -1.5, 0.0, 'guard', 0.0),
               (13.9, -2.6, 0.5, 'fall', 0.0), (14.5, -2.9, 0.7, 'crouch', 0.0), (15.3, -2.4, 0.3, 'guard', 0.0),
               (18.6, -1.6, 0.0, 'guard', 0.3), (19.2, -1.5, 0.0, 'crouch', 0.3)]
 
@@ -133,11 +133,11 @@ def _rooftop(who, t):
     if who == 'A':
         pose = ('crouch' if t < 28.7 else 'guard' if t < 29.0 else 'punch' if (int((t - 29.0) / 0.35) % 2 == 0 and t < 30.8) else
                 'guard' if t < 32.0 else 'crouch' if t < 32.5 else 'aim' if t < 33.4 else 'stand')
-        back = _sm(np.zeros(3), np.array([-1.9, -0.6, 0]), 32.0, 32.5, t)
+        back = _sm(np.zeros(3), np.array([-0.7, -0.2, 0]), 32.0, 32.5, t)
         p = A_ROOF + _sm(np.zeros(3), np.array([0.5, 0.15, 0]), 28.8, 29.15, t) - _sm(np.zeros(3), np.array([0.5, 0.15, 0]), 30.5, 30.85, t) + back
         return dict(feet=p, yaw=face, pose=pose, hand=None, anchor=None,
-                    wire_to=(B(t)['feet'] + np.array([0, 0, 0.15]) if t >= 32.9 else None))
-    pose = ('crouch' if t < 28.0 else 'guard' if t < 31.9 else 'kick' if t < 32.6 else 'guard' if t < 33.6 else
+                    wire_to=(B(t)['feet'] + np.array([0, 0, 0.15]) if 32.9 <= t < 35.8 else None))
+    pose = ('crouch' if t < 28.0 else 'fall' if 29.22 <= t < 29.5 else 'guard' if t < 31.9 else 'kick' if t < 32.6 else 'guard' if t < 33.6 else
             'fall' if t < 34.2 else 'lie')
     p = B_ROOF.copy()
     if t >= 33.6: p = _sm(B_ROOF, B_ROOF + np.array([-0.9, -0.3, 0]), 33.6, 34.0, t)
