@@ -96,14 +96,16 @@ def B(t):
 def A(t):
     if A_JUMP_T <= t < A_LAND_T:   # 跳んで巻き取りに引かれ、放物線で荷台へ(振り子のままだと最下点で足が路面より下に入る)
         p0 = _row(A1, A_JUMP_T - 0.01)[1:4] - np.array([0, 0, HAND_FEET]); p1 = on_roof(A_LAND_T, A_ROOFKEYS[0][1], A_ROOFKEYS[0][2])
-        p, sp = _arc(p0, p1, A_JUMP_T, A_LAND_T, t, 1.2)
-        return dict(feet=p, yaw=0.0, pose='jump', hand=None, anchor=None, wire_to=REAR(t) if sp < 0.85 else None)
+        p, sp = _arc(p0, p1, A_JUMP_T, A_LAND_T, t, 0.6)
+        g = REAR(t) - p; gh = np.array([g[0], g[1], 0.0]); gh /= max(np.linalg.norm(gh), 1e-6)
+        up = gh * 0.55 * (1 - sp) + np.array([0, 0, 1.0])          # ワイヤーに引かれてトラック側へ体が倒れる
+        return dict(feet=p, yaw=0.0, pose='jump', hand=None, anchor=None, up=up, wire_to=REAR(t) if sp < 0.85 else None)
     if t < A_LAND_T:
         r = _row(A1, t)
         if r[10] == 2:
             v = CARS[0]
             f = r[1:4] - np.array([0, 0, HAND_FEET]); g = REAR(t) - f
-            return dict(feet=f, yaw=math.atan2(g[0], g[1]) if t >= 5.6 else 0.0,     # 狙うときはトラックの荷台の角へ向く
+            return dict(feet=f, yaw=math.atan2(g[0], g[1]) + 0.4 if t >= 5.6 else 0.0,     # 狙うときはトラックの荷台の角へ向く
                         pose='guard' if t < 5.6 else ('aim' if t < A_JUMP_T else 'fly'), hand=None, anchor=None)
         return _hang(r)
     if t < A_JUMP2_T:
@@ -132,7 +134,7 @@ def _rooftop(who, t):
     face = math.atan2(B_ROOF[0] - A_ROOF[0], B_ROOF[1] - A_ROOF[1])
     if who == 'A':
         pose = ('crouch' if t < 28.7 else 'guard' if t < 29.0 else 'upper' if 28.95 <= t < 29.6 else 'punch' if (int((t - 29.0) / 0.35) % 2 == 0 and t < 30.8) else
-                'guard' if t < 32.0 else 'dodge' if t < 32.6 else 'aim' if t < 33.4 else 'duck' if t < 35.3 else 'stand')
+                'guard' if t < 32.0 else 'dodge' if t < 32.6 else 'aim' if t < 33.4 else 'duck' if t < 35.3 else 'look')
         back = _sm(np.zeros(3), np.array([-0.6, -0.3, 0]), 35.5, 36.0, t)   # 最後は倒れたBから半歩離れる
         p = A_ROOF + _sm(np.zeros(3), np.array([1.0, 0.3, 0]), 28.8, 29.15, t) - _sm(np.zeros(3), np.array([1.0, 0.3, 0]), 30.5, 30.85, t) + back
         return dict(feet=p, yaw=face, pose=pose, hand=None, anchor=None,
