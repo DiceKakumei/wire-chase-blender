@@ -102,7 +102,7 @@ def build_actor(name):
             if src.links: m2.node_tree.links.new(src.links[0].from_socket, mx.inputs[6])
             else: mx.inputs[6].default_value = src.default_value
             m2.node_tree.links.new(mx.outputs[2], src)
-            if name == 'B' and not bs.inputs['Roughness'].links: bs.inputs['Roughness'].default_value = 0.3
+            if name == 'B' and not bs.inputs['Roughness'].links: bs.inputs['Roughness'].default_value = 0.45
             o.data.materials[i] = m2
     add_launcher(arm, name)
     return objs, arm
@@ -205,14 +205,18 @@ def set_wires(t, st, actors, extra):
     sA = st['A']
     if sA.get('cut') is not None and t - ST.CUT_T < 0.6:              # Bの手刀で切れたワイヤー: 手側と支点側の2本が垂れる
         h0, anc = Vector(sA['cut'][0]), Vector(sA['cut'][1]); k = (t - ST.CUT_T) / 0.6
-        hw = hand_w(actors['A'][1]); d = (anc - h0).normalized()
-        set_wire(cutA, hw, hw + Vector((0, 0, 2.0)) + d * 0.6 * (1 - 0.4 * k) + Vector((0, 0, -0.9 * k)), claw=False)
-        mid = anc + (h0 - anc) * 0.6
-        set_wire(cutB, anc, mid + Vector((0, 0, -3.0 * k)) + (anc - mid) * 0.4 * k, claw=False)
-    if abs(t - ST.CUT_T) < 0.09:                                        # 切れる瞬間の火花(Aのワイヤー上の、Bの右手に一番近い点)
-        h = Vector(ST.A(ST.CUT_T - 0.01)['hand']); anc = Vector(ST.A(ST.CUT_T - 0.01)['anchor'])
-        bh = hand_w(actors['B'][1]); u = (anc - h); L = u.length; u.normalize()
-        spark.location = h + u * min(max((bh - h).dot(u), 0.3), L); spark.hide_render = False
+        hw = hand_w(actors['A'][1]); c = cut_point()
+        set_wire(cutA, hw, hw + (c - h0) * (1 - 0.5 * k) + Vector((0, 0, 1.0 * k)), claw=False)   # 落ちるAの手から上へなびく
+        set_wire(cutB, anc, c + Vector((0, 0, -3.0 * k)) + (anc - c) * 0.4 * k, claw=False)
+    if abs(t - ST.CUT_T) < 0.09:                                        # 切れる瞬間の火花は切れ目に
+        spark.location = cut_point(); spark.hide_render = False
+
+
+def cut_point():
+    """Aのワイヤーが切れる点: 切れた瞬間のワイヤー上で、Bの手(足元+1.4m)に一番近い点"""
+    s = ST.A(ST.CUT_T + 0.001); h0, anc = Vector(s['cut'][0]), Vector(s['cut'][1])
+    bh = Vector(ST.B(ST.CUT_T)['feet']) + Vector((0, 0, 1.4)); u = anc - h0; L = u.length; u.normalize()
+    return h0 + u * min(max((bh - h0).dot(u), 0.3), L)
 
 
 def night_world(sc):
@@ -284,7 +288,7 @@ def place_lights(cam_p, actors, rims, fill):
         d = pc - cam_p; d.z = 0
         if d.length < 1e-3: d = Vector((0, 1, 0))
         lp = pc + d.normalized() * 2.6 + Vector((0, 0, 1.8))
-        aim_at(rims[who], lp, pc); rims[who].data.energy = CR.P.get('rim_w', 220.0) * (2.0 if who == 'B' else 1.0)   # 黒いBは縁光を強く
+        aim_at(rims[who], lp, pc); rims[who].data.energy = CR.P.get('rim_w', 220.0) * (3.0 if who == 'B' else 1.0)   # 黒いBは縁光を強く
     mid = (pts[0] + pts[1]) / 2; lp = cam_p + Vector((0, 0, 1.2)); dist = max((mid - lp).length, 1.0)
     aim_at(fill, lp, mid); fill.data.energy = CR.P.get('fill_w', 16.0) * dist * dist
 
@@ -350,8 +354,9 @@ def main():
     RUN = {who: runs(who) for who in 'AB'}
     extra = (make_wire('cutA'), make_wire('cutB'), make_spark())
     rims = {'A': make_light('rimA', 'SPOT', (0.75, 0.85, 1.0)), 'B': make_light('rimB', 'SPOT', (0.95, 0.93, 0.9))}
+    for r in rims.values(): r.data.spot_size = math.radians(22)   # 床に光だまりを作らない
     fill = make_light('fill', 'SPOT', (0.85, 0.88, 1.0), 1.5); fill.data.spot_size = math.radians(45); fill.data.spot_blend = 1.0; fill.data.use_shadow = False   # 影の向きは屋上の灯り1つにそろえる
-    roof_lamp = make_light('roof_lamp', 'AREA', (1.0, 0.86, 0.68)); roof_lamp.data.size = 1.2; roof_lamp.data.energy = CR.P.get('roof_w', 1300.0)
+    roof_lamp = make_light('roof_lamp', 'AREA', (1.0, 0.95, 0.88)); roof_lamp.data.size = 1.2; roof_lamp.data.energy = CR.P.get('roof_w', 1300.0)
     aim_at(roof_lamp, Vector((101.5, 682.0, 24.0)), Vector((95.5, 675.5, 19.0)))      # 屋上の塔屋の灯り(戦う所を斜め上から)
     camd = bpy.data.cameras.new('Cam'); camd.sensor_fit = 'HORIZONTAL'; camd.sensor_width = 36.0; camd.clip_start = 0.05; camd.clip_end = 9000
     cam = bpy.data.objects.new('Cam', camd); sc.collection.objects.link(cam); sc.camera = cam
