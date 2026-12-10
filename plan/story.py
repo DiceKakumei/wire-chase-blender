@@ -141,12 +141,12 @@ def _rooftop(who, t):
         p = A_ROOF + _sm(np.zeros(3), np.array([1.0, 0.3, 0]), 29.45, 29.8, t) - _sm(np.zeros(3), np.array([1.0, 0.3, 0]), 31.1, 31.45, t) + back
         return dict(feet=p, yaw=face, pose=pose, hand=None, anchor=None,
                     wire_to=(B(t)['feet'] + np.array([0, 0, 0.15]) if 32.9 <= t < 35.8 else None))
-    pose = ('crouch' if t < 28.0 else 'hit' if 29.8 <= t < 30.55 else 'guard' if t < 31.9 else 'kick' if t < 32.6 else 'guard' if t < 33.6 else
+    pose = ('crouch' if t < 28.0 else 'hit' if 30.0 <= t < 30.75 else 'guard' if t < 31.9 else 'kick' if t < 32.6 else 'guard' if t < 33.6 else
             'fall' if t < 34.2 else 'lie')
     p = B_ROOF + _sm(np.zeros(3), (A_ROOF - B_ROOF) * 0.05, 31.9, 32.3, t)   # 蹴りながらAへ踏み込む
     away = (B_ROOF - A_ROOF) / np.linalg.norm(B_ROOF - A_ROOF)
-    p = p + _sm(np.zeros(3), away * 0.8, 29.85, 30.25, t) - _sm(np.zeros(3), away * 0.8, 31.5, 31.9, t)   # アッパーで後ろへ飛ばされ、蹴りの前に戻る
-    lean = math.sin(math.pi * min(max((t - 29.85) / 0.6, 0.0), 1.0)) * 0.45                              # 顎を打たれて上体がのけぞる
+    p = p + _sm(np.zeros(3), away * 0.8, 30.05, 30.45, t) - _sm(np.zeros(3), away * 0.8, 31.5, 31.9, t)   # アッパーで後ろへ飛ばされ、蹴りの前に戻る
+    lean = math.sin(math.pi * min(max((t - 30.05) / 0.6, 0.0), 1.0)) * 0.45                              # 顎を打たれて上体がのけぞる
     if t >= 33.6: p = _sm(p, B_ROOF + np.array([-0.9, -0.3, 0]), 33.6, 34.0, t)
     return dict(feet=p, yaw=face + math.pi, pose=pose, hand=None, anchor=None, up=(away * lean + np.array([0, 0, 1.0])) if lean > 0.01 else None)
 
