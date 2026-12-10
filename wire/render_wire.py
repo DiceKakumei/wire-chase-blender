@@ -262,6 +262,8 @@ def clear_box(lo, hi):
         if o.type != 'MESH': continue
         if o.data.users > 1: o.data = o.data.copy()
         bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
+        zs = sorted({round((M @ v.co).z, 1) for v in bm.verts if lo.x <= (M @ v.co).x <= hi.x and lo.y <= (M @ v.co).y <= hi.y})
+        print('CLEAR z', o.name, len(zs), zs[:30])
         inside = lambda v: all(lo[k] <= (M @ v.co)[k] <= hi[k] for k in range(3))
         kill = [f for f in bm.faces if all(inside(v) for v in f.verts) and max((M @ v.co).z for v in f.verts) > lo.z + 0.2]   # 屋上面(平ら)は残す
         if kill:
