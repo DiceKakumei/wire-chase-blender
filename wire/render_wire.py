@@ -158,6 +158,24 @@ def pose_actor(who, t, A, clips, RUN):
     return s
 
 
+def clear_box(lo, hi):
+    """屋上で戦う範囲(箱)の中に全部の点がある面を消す(塔屋・冷却塔などが人を隠すため)。 屋上面そのものは z が lo より下なので残る"""
+    import bmesh
+    lo = Vector(lo); hi = Vector(hi); n = 0
+    for o in list(bpy.data.objects):
+        if o.type != 'MESH': continue
+        bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
+        if any(max(c[k] for c in bb) < lo[k] or min(c[k] for c in bb) > hi[k] for k in range(3)): continue
+        if o.data.users > 1: o.data = o.data.copy()
+        bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
+        inside = lambda v: all(lo[k] <= (M @ v.co)[k] <= hi[k] for k in range(3))
+        kill = [f for f in bm.faces if all(inside(v) for v in f.verts)]
+        if kill:
+            bmesh.ops.delete(bm, geom=kill, context='FACES'); bm.to_mesh(o.data); n += len(kill)
+        bm.free()
+    print('CLEAR faces', n)
+
+
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     a = {'frames': '36', 'out': 'out', 'samples': '16', 'res': '960x540', 'params': '{}', 'motions': 'motions'}
@@ -184,6 +202,7 @@ def main():
     CR.P['_cam_pts'] = cam_pts(frames); CR.P['_cam_pts_all'] = cam_pts(range(0, NFR, 3))
     import city
     city.build(CR)
+    R = WD.ROOF; clear_box((R['x0'] + 0.5, R['y0'] + 0.5, R['z'] + 0.15), (R['x1'] - 0.5, R['y1'] - 0.5, R['z'] + 12))
     # 車
     protos = {n: CR.build_proto(n) for n in ('veh_sedan', 'veh_suv', 'veh_hatch', 'veh_truck')}
     cars = [CR.instance(protos[c['kind']], 'Car%d' % i, color=CR.SUV_VARS[i % len(CR.SUV_VARS)]) for i, c in enumerate(WD.CARS)]
@@ -211,6 +230,8 @@ def main():
         p, q = camera_world(c, t)
         cam.matrix_world = Matrix.Translation(p) @ (q - p).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
         camd.lens = 18.0 / math.tan(math.radians(c['fov']) / 2)
+        if CR.P.get('dbg_top'):                        # 確認用: 谷間を真上から
+            camd.type = 'ORTHO'; camd.ortho_scale = 130; cam.matrix_world = Matrix.Translation((80, 668, 150))
         sc.render.filepath = os.path.join(os.path.abspath(a['out']), 'f%04d' % n)
         t2 = time.time(); bpy.ops.render.render(write_still=True); dt = time.time() - t2
         hw = {who: list(actors[who][1].matrix_world @ actors[who][1].pose.bones['pelvis'].head) for who in 'AB'}
