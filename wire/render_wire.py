@@ -109,7 +109,7 @@ def build_actor(name):
 
 
 def add_launcher(arm, who):
-    for nm, dims, col, em in (('box', (0.075, 0.11, 0.06), (0.25, 0.26, 0.28), 0.0), ('ring', (0.08, 0.02, 0.07), (1.0, 0.55, 0.2), 12.0)):
+    for nm, dims, col, em in (('box', (0.075, 0.11, 0.06), (0.25, 0.26, 0.28), 0.0), ('ring', (0.08, 0.02, 0.07), (1.0, 0.55, 0.2), 4.0)):
         bpy.ops.mesh.primitive_cube_add(size=1.0)
         o = bpy.context.active_object; o.name = '%s_launcher_%s' % (who, nm); o.scale = dims
         m = bpy.data.materials.new(o.name); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']
