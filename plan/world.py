@@ -26,7 +26,7 @@ def on_roof(t, dy, dx=0.0):
 SUV_DV = 3.0                    # Aが乗ってくるSUV: トラックより 3.0m/s 速い
 A_JUMP_T, A_JUMP_REL = 6.6, -9.0
 CARS = [dict(kind='veh_suv', x=1.8, v=TRUCK_V + SUV_DV, roof=1.70, L=4.6, y0=None),     # 0: Aが乗る(下で y0 を決める)
-        dict(kind='veh_sedan', x=5.4, v=TRUCK_V, roof=1.45, L=4.7, y0=TRUCK_Y0 - 12.0),  # 1: トラックの後ろ
+        dict(kind='veh_sedan', x=5.4, v=TRUCK_V, roof=1.45, L=4.7, y0=TRUCK_Y0 - 19.0),  # 1: トラックの後ろ
         dict(kind='veh_sedan', x=5.4, v=TRUCK_V, roof=1.45, L=4.7, y0=TRUCK_Y0 + 13.0),  # 2: トラックの前
         dict(kind='veh_hatch', x=1.8, v=TRUCK_V + SUV_DV, roof=1.50, L=4.0, y0=None),   # 3: SUVの前
         dict(kind='veh_sedan', x=-1.8, v=12.5, roof=1.45, L=4.7, y0=430.0),

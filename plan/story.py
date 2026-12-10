@@ -66,7 +66,7 @@ def _key(keys, t):
     return k0[1], k0[2], k0[3], k0[4]
 
 # 荷台の上(トラック基準 dy=前へ, dx=右へ)。B は前、A は後ろ。yaw: 0=前(+y), pi=後ろ
-B_ROOFKEYS = [(0.0, 0.6, 0.0, 'stand', 0.0), (8.75, 0.6, 0.0, 'stand', 0.0), (9.0, 0.6, 0.0, 'stand', math.pi),
+B_ROOFKEYS = [(0.0, 0.6, 0.0, 'look', 0.0), (8.75, 0.6, 0.0, 'look', 0.0), (9.0, 0.6, 0.0, 'stand', math.pi),
               (10.0, 0.4, 0.0, 'guard', math.pi), (12.6, 0.2, 0.0, 'guard', math.pi), (13.0, 0.3, 0.0, 'guard', math.pi),
               (13.7, 0.1, 0.0, 'kick', math.pi), (14.1, 0.4, 0.0, 'guard', math.pi), (16.6, 0.6, 0.2, 'aim', math.pi / 2),
               (18.3, 0.6, 0.2, 'crouch', 0.3)]
@@ -97,13 +97,14 @@ def A(t):
     if A_JUMP_T <= t < A_LAND_T:   # 跳んで巻き取りに引かれ、放物線で荷台へ(振り子のままだと最下点で足が路面より下に入る)
         p0 = _row(A1, A_JUMP_T - 0.01)[1:4] - np.array([0, 0, HAND_FEET]); p1 = on_roof(A_LAND_T, A_ROOFKEYS[0][1], A_ROOFKEYS[0][2])
         p, sp = _arc(p0, p1, A_JUMP_T, A_LAND_T, t, 2.4)
-        return dict(feet=p, yaw=0.0, pose='fly', hand=None, anchor=None, wire_to=REAR(t) if sp < 0.85 else None)
+        return dict(feet=p, yaw=0.0, pose='jump', hand=None, anchor=None, wire_to=REAR(t) if sp < 0.85 else None)
     if t < A_LAND_T:
         r = _row(A1, t)
         if r[10] == 2:
             v = CARS[0]
-            return dict(feet=r[1:4] - np.array([0, 0, HAND_FEET]), yaw=0.0,
-                        pose='stand' if t < 5.6 else ('aim' if t < A_JUMP_T else 'fly'), hand=None, anchor=None)
+            f = r[1:4] - np.array([0, 0, HAND_FEET]); g = REAR(t) - f
+            return dict(feet=f, yaw=math.atan2(g[0], g[1]) if t >= 5.6 else 0.0,     # 狙うときはトラックの荷台の角へ向く
+                        pose='guard' if t < 5.6 else ('aim' if t < A_JUMP_T else 'fly'), hand=None, anchor=None)
         return _hang(r)
     if t < A_JUMP2_T:
         dy, dx, pose, yaw = _key(A_ROOFKEYS, t)
@@ -133,7 +134,7 @@ def _rooftop(who, t):
         pose = ('crouch' if t < 28.7 else 'guard' if t < 29.0 else 'punch' if (int((t - 29.0) / 0.35) % 2 == 0 and t < 30.8) else
                 'guard' if t < 32.0 else 'crouch' if t < 32.5 else 'aim' if t < 33.4 else 'stand')
         back = _sm(np.zeros(3), np.array([-1.9, -0.6, 0]), 32.0, 32.5, t)
-        p = A_ROOF + _sm(np.zeros(3), np.array([0.5, 0.15, 0]), 29.0, 29.2, t) - _sm(np.zeros(3), np.array([0.5, 0.15, 0]), 30.6, 30.8, t) + back
+        p = A_ROOF + _sm(np.zeros(3), np.array([0.5, 0.15, 0]), 28.8, 29.15, t) - _sm(np.zeros(3), np.array([0.5, 0.15, 0]), 30.5, 30.85, t) + back
         return dict(feet=p, yaw=face, pose=pose, hand=None, anchor=None,
                     wire_to=(B(t)['feet'] + np.array([0, 0, 0.15]) if t >= 32.9 else None))
     pose = ('crouch' if t < 28.0 else 'guard' if t < 31.9 else 'kick' if t < 32.6 else 'guard' if t < 33.6 else

@@ -22,14 +22,15 @@ BONES = dict(pelvis="Hips", spine="Spine1", neck="Neck", head="Head")
 for s, side in (("L", "Left"), ("R", "Right")):
     for a, b in dict(upper_arm="Arm", forearm="ForeArm", hand="Hand", thigh="UpLeg", shin="Leg", foot="Foot").items():
         BONES[f"{a}.{s}"] = side + b
-COLOR = dict(A=(1.0, 1.0, 1.0), B=(0.035, 0.035, 0.04))     # A=明るい灰、B=黒に近い灰(赤×青の組み合わせは避ける)
+COLOR = dict(A=(0.80, 0.81, 0.83), B=(0.035, 0.035, 0.04))     # A=明るい灰、B=黒に近い灰(赤×青の組み合わせは避ける)
 
 # ポーズ -> (Mixamoの動き(ファイル名の小文字), 再生のしかた)。 loop / once / ('fix', 割合)
 P2C = {
     'kneel': ('kneeling', 'loop'), 'stand': ('mma idle', 'loop'), 'guard': ('mma idle', 'loop'),
     'crouch': ('mid-air falling to a hard landing', ('fix', 0.62)), 'punch': ('punch combo', 'once'),
     'kick': ('mma kick', 'once'), 'fall': ('stumble backwards', 'once'), 'lie': ('falling flat on face', ('fix', 1.0)),
-    'aim': ('shooting pistol', ('fix', 0.35)), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
+    'aim': ('shooting pistol', ('fix', 0.55)), 'jump': ('standing jump running', ('fix', 0.45)),
+    'look': ('nervously looking around left to right loop', 'loop'), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
 }
 
 
@@ -91,7 +92,8 @@ def build_actor(name):
             m2 = m.copy(); m2.name = name + '_' + m.name
             bs = next(nd for nd in m2.node_tree.nodes if nd.type == 'BSDF_PRINCIPLED')
             src = bs.inputs['Base Color']
-            mx = m2.node_tree.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1.0
+            mx = m2.node_tree.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'
+            mx.blend_type = 'MULTIPLY' if name == 'B' else 'MIX'; mx.inputs[0].default_value = 1.0 if name == 'B' else 0.65
             mx.inputs[7].default_value = (*COLOR[name], 1)
             if src.links: m2.node_tree.links.new(src.links[0].from_socket, mx.inputs[6])
             else: mx.inputs[6].default_value = src.default_value
@@ -116,7 +118,7 @@ def add_launcher(arm, who):
 
 def make_wire(name):
     me = bpy.data.meshes.new(name)
-    n = 8; r = 0.022; vs = []; fs = []
+    n = 8; r = 0.0065; vs = []; fs = []
     for k in range(n):
         a = 2 * math.pi * k / n; vs += [(r * math.cos(a), r * math.sin(a), 0), (r * math.cos(a), r * math.sin(a), 1)]
     for k in range(n):
@@ -125,7 +127,7 @@ def make_wire(name):
     m = bpy.data.materials.new(name); m.use_nodes = True
     bs = m.node_tree.nodes['Principled BSDF']; bs.inputs['Base Color'].default_value = (0.55, 0.57, 0.6, 1)
     bs.inputs['Metallic'].default_value = 1.0; bs.inputs['Roughness'].default_value = 0.25
-    bs.inputs['Emission Color'].default_value = (0.85, 0.92, 1.0, 1); bs.inputs['Emission Strength'].default_value = 1.6
+    bs.inputs['Emission Color'].default_value = (0.85, 0.92, 1.0, 1); bs.inputs['Emission Strength'].default_value = 0.5
     me.materials.append(m)
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); o.hide_render = True
     o['claw'] = glow_ball(name + '_claw', 0.07, (1.0, 0.7, 0.35), 6.0).name     # 先端の固定具(刺さった所)
@@ -226,6 +228,22 @@ def night_world(sc):
     nt.links.new(mix.outputs[0], out.inputs['Surface'])
 
 
+def make_spark():
+    """切れる瞬間の火花: 中心から放射状に伸びる細い光の粒(1つのメッシュ)"""
+    import random
+    rnd = random.Random(3); vs = []; fs = []
+    for k in range(26):
+        d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.4, 1))).normalized()
+        a = d * rnd.uniform(0.05, 0.2); b = d * rnd.uniform(0.3, 0.75); side = d.orthogonal().normalized() * 0.006
+        i = len(vs); vs += [a - side, a + side, b + side, b - side]; fs.append((i, i + 1, i + 2, i + 3))
+    me = bpy.data.meshes.new('spark'); me.from_pydata([tuple(v) for v in vs], [], fs)
+    m = bpy.data.materials.new('spark'); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']
+    bs.inputs['Base Color'].default_value = (1, 0.8, 0.45, 1); bs.inputs['Emission Color'].default_value = (1, 0.75, 0.35, 1); bs.inputs['Emission Strength'].default_value = 40.0
+    me.materials.append(m)
+    o = bpy.data.objects.new('spark', me); bpy.context.scene.collection.objects.link(o); o.hide_render = True
+    return o
+
+
 def make_light(name, kind, col, size=0.5):
     ld = bpy.data.lights.new(name, kind); ld.color = col
     if kind == 'SPOT': ld.spot_size = math.radians(40); ld.spot_blend = 0.6
@@ -263,7 +281,7 @@ def clear_box(lo, hi):
         if o.data.users > 1: o.data = o.data.copy()
         bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
         inside = lambda v: all(lo[k] <= (M @ v.co)[k] <= hi[k] for k in range(3))
-        kill = [f for f in bm.faces if all(inside(v) for v in f.verts) and max((M @ v.co).z for v in f.verts) > lo.z + 0.2]   # 屋上面(平ら)は残す
+        kill = [f for f in bm.faces if all(lo[k] <= (M @ f.calc_center_median())[k] <= hi[k] for k in range(3)) and max((M @ v.co).z for v in f.verts) > lo.z + 0.2]   # 屋上面(平ら)は残す
         if kill:
             bmesh.ops.delete(bm, geom=kill, context='FACES'); bm.to_mesh(o.data); n += len(kill)
         bm.free()
@@ -274,7 +292,7 @@ def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     a = {'frames': '36', 'out': 'out', 'samples': '16', 'res': '960x540', 'params': '{}', 'motions': 'motions'}
     for i in range(0, len(argv) - 1, 2): a[argv[i].lstrip('-')] = argv[i + 1]
-    CR.P.update(dict(city_kit=1, kit_hour=19.0, motion_blur=1))
+    CR.P.update(dict(city_kit=1, kit_hour=19.0, motion_blur=1, shutter=0.25))
     CR.P.update(json.loads(a['params'] or '{}'))
     frames = CR.parse_frames(a['frames']); w, h = (int(v) for v in a['res'].split('x'))
     os.makedirs(a['out'], exist_ok=True); T0 = time.time()
@@ -308,9 +326,11 @@ def main():
         objs, arm = build_actor(who)
         actors[who] = (RT.Rig(arm, BONES), arm, make_wire('wire' + who), make_wire('wire2' + who))
     RUN = {who: runs(who) for who in 'AB'}
-    extra = (make_wire('cutA'), make_wire('cutB'), glow_ball('spark', 0.12, (1.0, 0.8, 0.45), 60.0))
+    extra = (make_wire('cutA'), make_wire('cutB'), make_spark())
     rims = {'A': make_light('rimA', 'SPOT', (0.75, 0.85, 1.0)), 'B': make_light('rimB', 'SPOT', (0.95, 0.93, 0.9))}
     fill = make_light('fill', 'SPOT', (0.85, 0.88, 1.0), 1.5); fill.data.spot_size = math.radians(30)
+    roof_lamp = make_light('roof_lamp', 'AREA', (1.0, 0.86, 0.68)); roof_lamp.data.size = 1.2; roof_lamp.data.energy = CR.P.get('roof_w', 2500.0)
+    aim_at(roof_lamp, Vector((101.5, 682.0, 24.0)), Vector((95.5, 675.5, 19.0)))      # 屋上の塔屋の灯り(戦う所を斜め上から)
     camd = bpy.data.cameras.new('Cam'); camd.sensor_fit = 'HORIZONTAL'; camd.sensor_width = 36.0; camd.clip_start = 0.05; camd.clip_end = 9000
     cam = bpy.data.objects.new('Cam', camd); sc.collection.objects.link(cam); sc.camera = cam
     build_s = time.time() - T0; print('BUILD %.1fs objects %d' % (build_s, len(bpy.data.objects)), flush=True)
