@@ -109,7 +109,7 @@ def build_actor(name):
 
 
 def add_launcher(arm, who):
-    for nm, dims, col, em in (('box', (0.075, 0.11, 0.06), (0.25, 0.26, 0.28), 0.0), ('ring', (0.08, 0.02, 0.07), (1.0, 0.55, 0.2), 4.0)):
+    for nm, dims, col, em in (('box', (0.06, 0.09, 0.05), (0.05, 0.05, 0.06), 0.0), ('ring', (0.08, 0.02, 0.07), (1.0, 0.55, 0.2), 4.0)):
         bpy.ops.mesh.primitive_cube_add(size=1.0)
         o = bpy.context.active_object; o.name = '%s_launcher_%s' % (who, nm); o.scale = dims
         m = bpy.data.materials.new(o.name); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']
@@ -215,7 +215,7 @@ def set_wires(t, st, actors, extra):
     if sA.get('cut') is not None and t - ST.CUT_T < 0.6:              # Bの手刀で切れたワイヤー: 手側と支点側の2本が垂れる
         h0, anc = Vector(sA['cut'][0]), Vector(sA['cut'][1]); k = (t - ST.CUT_T) / 0.6
         hw = hand_w(actors['A'][1]); c = hand_w(actors['B'][1])   # 切れ目=Bの手刀の位置
-        if k < 0.6: set_wire(cutA, hw, hw + (c - h0).normalized() * 0.7 + Vector((0, 0, 0.3 * k)), claw=False)   # 手首に残る短い切れ端(長さ一定、0.36秒で外れて消える)
+        if k < 0.6: set_wire(cutA, hw, hw + ((c - h0).normalized() * 0.25 + Vector((0, 0, -0.15 - 0.3 * k))), claw=False)   # 手首に残る短い切れ端(長さ一定、0.36秒で外れて消える)
         kb = min(1.0, (t - ST.CUT_T) / 0.12)                            # 支点側は素早く跳ね戻って垂れる
         set_wire(cutB, anc, c + (anc - c) * 0.5 * kb + Vector((0, 0, -3.0 * kb)), claw=False)
     if abs(t - ST.CUT_T) < 0.05:                                        # 切れる瞬間の火花はBの手に
