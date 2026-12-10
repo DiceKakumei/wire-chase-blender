@@ -22,7 +22,7 @@ BONES = dict(pelvis="Hips", spine="Spine1", neck="Neck", head="Head")
 for s, side in (("L", "Left"), ("R", "Right")):
     for a, b in dict(upper_arm="Arm", forearm="ForeArm", hand="Hand", thigh="UpLeg", shin="Leg", foot="Foot").items():
         BONES[f"{a}.{s}"] = side + b
-COLOR = dict(A=(0.78, 0.79, 0.80), B=(0.10, 0.10, 0.11))     # A=明るい灰、B=黒に近い灰(赤×青の組み合わせは避ける)
+COLOR = dict(A=(1.0, 1.0, 1.0), B=(0.07, 0.07, 0.08))     # A=明るい灰、B=黒に近い灰(赤×青の組み合わせは避ける)
 
 # ポーズ -> (Mixamoの動き(ファイル名の小文字), 再生のしかた)。 loop / once / ('fix', 割合)
 P2C = {
@@ -48,7 +48,7 @@ def state(who, t):
     key = s['pose']
     if air and key == 'kick': clip = ('flying kick', ('fix', 0.45))
     elif air and key in ('fall', 'punch'): clip = ('mid-air falling idle', 'loop')
-    elif who == 'B' and key in ('fall', 'lie') and t > 33.0: clip = ('falling flat on face', 'once')
+    elif who == 'B' and key in ('fall', 'lie') and t > 33.0: clip = ('flying back death', 'once')
     else: clip = P2C[key]
     return s, air, clip
 
@@ -64,18 +64,14 @@ def runs(who):
 
 
 def camera_world(c, t):
-    def obj(name):
-        if name == 'truck': return WD.truck(t)
-        return (ST.A if name == 'A' else ST.B)(t)['feet']
-    p = np.array(c['cam'][1], float) + (obj(c['cam'][0]) if c['cam'][0] != 'world' else 0)
-    q = np.array(c['look'][1], float) + (obj(c['look'][0]) if c['look'][0] != 'world' else 0)
+    p, q = ST.cam_pq(c, t)
     return Vector(p), Vector(q)
 
 
 # ------------------------------------------------------------------------------------------------
 def load_clips(folder):
     clips = {}
-    need = {v[0] for v in P2C.values()} | {'flying kick'}
+    need = {v[0] for v in P2C.values()} | {'flying kick', 'flying back death'}
     for p in sorted(glob.glob(os.path.join(folder, '**', '*.fbx'), recursive=True)):
         n = os.path.basename(p)[:-4].lower()
         if n in need and n not in clips:
@@ -100,13 +96,27 @@ def build_actor(name):
             if src.links: m2.node_tree.links.new(src.links[0].from_socket, mx.inputs[6])
             else: mx.inputs[6].default_value = src.default_value
             m2.node_tree.links.new(mx.outputs[2], src)
+            if name == 'B' and not bs.inputs['Roughness'].links: bs.inputs['Roughness'].default_value = 0.3
             o.data.materials[i] = m2
+    add_launcher(arm, name)
     return objs, arm
+
+
+def add_launcher(arm, who):
+    for nm, dims, col, em in (('box', (0.075, 0.11, 0.06), (0.25, 0.26, 0.28), 0.0), ('ring', (0.08, 0.02, 0.07), (1.0, 0.55, 0.2), 12.0)):
+        bpy.ops.mesh.primitive_cube_add(size=1.0)
+        o = bpy.context.active_object; o.name = '%s_launcher_%s' % (who, nm); o.scale = dims
+        m = bpy.data.materials.new(o.name); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']
+        bs.inputs['Base Color'].default_value = (*col, 1); bs.inputs['Metallic'].default_value = 0.8; bs.inputs['Roughness'].default_value = 0.3
+        if em: bs.inputs['Emission Color'].default_value = (*col, 1); bs.inputs['Emission Strength'].default_value = em
+        o.data.materials.append(m)
+        o.parent = arm; o.parent_type = 'BONE'; o.parent_bone = 'forearm.R'
+        o.location = (0, -0.07 if nm == 'box' else -0.01, 0.0)           # ボーンの先(手首)から少し肘側
 
 
 def make_wire(name):
     me = bpy.data.meshes.new(name)
-    n = 6; r = 0.009; vs = []; fs = []
+    n = 8; r = 0.022; vs = []; fs = []
     for k in range(n):
         a = 2 * math.pi * k / n; vs += [(r * math.cos(a), r * math.sin(a), 0), (r * math.cos(a), r * math.sin(a), 1)]
     for k in range(n):
@@ -114,15 +124,28 @@ def make_wire(name):
     me.from_pydata(vs, [], fs)
     m = bpy.data.materials.new(name); m.use_nodes = True
     bs = m.node_tree.nodes['Principled BSDF']; bs.inputs['Base Color'].default_value = (0.55, 0.57, 0.6, 1)
-    bs.inputs['Metallic'].default_value = 1.0; bs.inputs['Roughness'].default_value = 0.35
+    bs.inputs['Metallic'].default_value = 1.0; bs.inputs['Roughness'].default_value = 0.25
+    bs.inputs['Emission Color'].default_value = (0.85, 0.92, 1.0, 1); bs.inputs['Emission Strength'].default_value = 1.6
     me.materials.append(m)
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); o.hide_render = True
+    o['claw'] = glow_ball(name + '_claw', 0.07, (1.0, 0.7, 0.35), 6.0).name     # 先端の固定具(刺さった所)
     return o
 
 
-def set_wire(o, a, b):
+def glow_ball(name, r, col, strength):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=r)
+    o = bpy.context.active_object; o.name = name
+    m = bpy.data.materials.new(name); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']
+    bs.inputs['Base Color'].default_value = (*col, 1); bs.inputs['Emission Color'].default_value = (*col, 1); bs.inputs['Emission Strength'].default_value = strength
+    o.data.materials.append(m); o.hide_render = True
+    return o
+
+
+def set_wire(o, a, b, claw=True):
     a, b = Vector(a), Vector(b); d = b - a
+    cl = bpy.data.objects[o['claw']]; cl.hide_render = True
     if d.length < 0.05: o.hide_render = True; return
+    if claw: cl.location = b; cl.hide_render = False
     q = Vector((0, 0, 1)).rotation_difference(d.normalized())
     o.matrix_world = Matrix.Translation(a) @ q.to_matrix().to_4x4() @ Matrix.Diagonal((1, 1, d.length, 1))
     o.hide_render = False
@@ -147,15 +170,85 @@ def pose_actor(who, t, A, clips, RUN):
         grip = P['hand.R'] + (P['hand.R'] - P['forearm.R']).normalized() * 0.08
         Rm = Vector((0, 0, 1)).rotation_difference(up).to_matrix().to_4x4() @ Matrix.Rotation(yaw, 4, 'Z')
         arm.matrix_world = Matrix.Translation(Vector(s['hand'])) @ Rm @ Matrix.Translation(-grip)
+    elif s.get('up') is not None:                                        # 壁に横向きに立つ: 体の軸=壁の法線
+        Rm = Vector((0, 0, 1)).rotation_difference(Vector(s['up']).normalized()).to_matrix().to_4x4() @ Matrix.Rotation(yaw, 4, 'Z')
+        arm.matrix_world = Matrix.Translation(feet) @ Rm
     else:
         arm.matrix_world = Matrix.Translation(feet) @ Matrix.Rotation(yaw, 4, 'Z')
     bpy.context.view_layer.update()
-    hw = arm.matrix_world @ arm.pose.bones['hand.R'].tail
-    if s.get('anchor') is not None: set_wire(wire, hw, s['anchor'])
-    else: wire.hide_render = True
-    if s.get('wire_to') is not None: set_wire(wire2, hw, s['wire_to'])
-    else: wire2.hide_render = True
     return s
+
+
+def hand_w(arm):
+    return arm.matrix_world @ arm.pose.bones['hand.R'].tail
+
+
+def set_wires(t, st, actors, extra):
+    """ワイヤーを張る(2人の姿勢が決まってから)。 extra = 切れたワイヤーの端2本と火花"""
+    cutA, cutB, spark = extra
+    cutA.hide_render = cutB.hide_render = True; spark.hide_render = True
+    for who in 'AB':
+        rig, arm, wire, wire2 = actors[who]; s = st[who]; hw = hand_w(arm)
+        if s.get('anchor') is not None: set_wire(wire, hw, s['anchor'])
+        else: set_wire(wire, hw, hw)
+        wt = s.get('wire_to')
+        if wt is not None and who == 'A' and t >= 32.9:                # Bの右足首に掛ける
+            ob = actors['B'][1]; wt = ob.matrix_world @ ob.pose.bones['foot.R'].head
+        if wt is not None: set_wire(wire2, hw, wt)
+        else: set_wire(wire2, hw, hw)
+    sA = st['A']
+    if sA.get('cut') is not None and t - ST.CUT_T < 0.6:              # Bの手刀で切れたワイヤー: 手側と支点側の2本が垂れる
+        h0, anc = Vector(sA['cut'][0]), Vector(sA['cut'][1]); k = (t - ST.CUT_T) / 0.6
+        hw = hand_w(actors['A'][1]); d = (anc - h0).normalized()
+        set_wire(cutA, hw, hw + d * 1.4 * (1 - 0.5 * k) + Vector((0, 0, -0.9 * k)), claw=False)
+        mid = anc + (h0 - anc) * 0.6
+        set_wire(cutB, anc, mid + Vector((0, 0, -3.0 * k)) + (anc - mid) * 0.4 * k, claw=False)
+    if abs(t - ST.CUT_T) < 0.09:                                        # 切れる瞬間の火花(Aのワイヤー上の、Bの右手に一番近い点)
+        h = Vector(ST.A(ST.CUT_T - 0.01)['hand']); anc = Vector(ST.A(ST.CUT_T - 0.01)['anchor'])
+        bh = hand_w(actors['B'][1]); u = (anc - h); L = u.length; u.normalize()
+        spark.location = h + u * min(max((bh - h).dot(u), 0.3), L); spark.hide_render = False
+
+
+def night_world(sc):
+    """19時の夜: 写る空は全カット同じ濃紺のグラデーション。照らす光は元の夕空を青く暗くしたもの"""
+    nt = sc.world.node_tree
+    out = next(n for n in nt.nodes if n.type == 'OUTPUT_WORLD'); bg = next(n for n in nt.nodes if n.type == 'BACKGROUND')
+    bg.inputs['Strength'].default_value = CR.P['world'] * CR.P.get('night_light', 0.35)
+    mul = nt.nodes.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs[0].default_value = 1.0
+    src = bg.inputs['Color'].links[0].from_socket
+    nt.links.new(src, mul.inputs[6]); mul.inputs[7].default_value = (0.45, 0.55, 0.95, 1); nt.links.new(mul.outputs[2], bg.inputs['Color'])
+    tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Generated'], sep.inputs[0])
+    ramp = nt.nodes.new('ShaderNodeValToRGB'); nt.links.new(sep.outputs['Z'], ramp.inputs[0])
+    e = ramp.color_ramp.elements; e[0].position = 0.0; e[0].color = (0.10, 0.09, 0.16, 1); e[1].position = 0.45; e[1].color = (0.010, 0.014, 0.040, 1)
+    cam_bg = nt.nodes.new('ShaderNodeBackground'); nt.links.new(ramp.outputs[0], cam_bg.inputs['Color']); cam_bg.inputs['Strength'].default_value = 1.0
+    lp = nt.nodes.new('ShaderNodeLightPath'); mix = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(lp.outputs['Is Camera Ray'], mix.inputs[0]); nt.links.new(bg.outputs[0], mix.inputs[1]); nt.links.new(cam_bg.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs['Surface'])
+
+
+def make_light(name, kind, col, size=0.5):
+    ld = bpy.data.lights.new(name, kind); ld.color = col
+    if kind == 'SPOT': ld.spot_size = math.radians(40); ld.spot_blend = 0.6
+    if hasattr(ld, 'shadow_soft_size'): ld.shadow_soft_size = size
+    o = bpy.data.objects.new(name, ld); bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def aim_at(o, p, q):
+    o.matrix_world = Matrix.Translation(p) @ (q - p).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
+
+
+def place_lights(cam_p, actors, rims, fill):
+    """縁光: 人の後ろ上(カメラの反対側)から。補助光: カメラの少し上から、2人の中ほどへ(距離で強さを合わせる)"""
+    pts = []
+    for who in 'AB':
+        arm = actors[who][1]; pc = arm.matrix_world @ arm.pose.bones['spine'].head; pts.append(pc)
+        d = pc - cam_p; d.z = 0
+        if d.length < 1e-3: d = Vector((0, 1, 0))
+        lp = pc + d.normalized() * 2.6 + Vector((0, 0, 1.8))
+        aim_at(rims[who], lp, pc); rims[who].data.energy = CR.P.get('rim_w', 220.0)
+    mid = (pts[0] + pts[1]) / 2; lp = cam_p + Vector((0, 0, 1.2)); dist = max((mid - lp).length, 1.0)
+    aim_at(fill, lp, mid); fill.data.energy = CR.P.get('fill_w', 9.0) * dist * dist
 
 
 def clear_box(lo, hi):
@@ -163,9 +256,10 @@ def clear_box(lo, hi):
     import bmesh
     lo = Vector(lo); hi = Vector(hi); n = 0
     for o in list(bpy.data.objects):
-        if o.type != 'MESH': continue
         bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
         if any(max(c[k] for c in bb) < lo[k] or min(c[k] for c in bb) > hi[k] for k in range(3)): continue
+        print('CLEAR cand', o.name, o.type, getattr(o.data, 'name', None), len(o.data.vertices) if o.type == 'MESH' else '', [m.type for m in o.modifiers])
+        if o.type != 'MESH': continue
         if o.data.users > 1: o.data = o.data.copy()
         bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
         inside = lambda v: all(lo[k] <= (M @ v.co)[k] <= hi[k] for k in range(3))
@@ -180,7 +274,7 @@ def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     a = {'frames': '36', 'out': 'out', 'samples': '16', 'res': '960x540', 'params': '{}', 'motions': 'motions'}
     for i in range(0, len(argv) - 1, 2): a[argv[i].lstrip('-')] = argv[i + 1]
-    CR.P.update(dict(city_kit=1, kit_hour=19.0, motion_blur=0))
+    CR.P.update(dict(city_kit=1, kit_hour=19.0, motion_blur=1))
     CR.P.update(json.loads(a['params'] or '{}'))
     frames = CR.parse_frames(a['frames']); w, h = (int(v) for v in a['res'].split('x'))
     os.makedirs(a['out'], exist_ok=True); T0 = time.time()
@@ -190,7 +284,7 @@ def main():
     im = sc.render.image_settings; im.file_format = 'PNG'; im.color_mode = 'RGB'; im.color_depth = '8'
     try: sc.view_settings.view_transform = 'AgX'
     except Exception as e: print('view:', e)
-    CR.build_world(); CR.build_road()
+    CR.build_world(); night_world(sc); CR.build_road()
 
     def cam_pts(ns):
         out = []
@@ -214,6 +308,9 @@ def main():
         objs, arm = build_actor(who)
         actors[who] = (RT.Rig(arm, BONES), arm, make_wire('wire' + who), make_wire('wire2' + who))
     RUN = {who: runs(who) for who in 'AB'}
+    extra = (make_wire('cutA'), make_wire('cutB'), glow_ball('spark', 0.12, (1.0, 0.8, 0.45), 60.0))
+    rims = {'A': make_light('rimA', 'SPOT', (0.75, 0.85, 1.0)), 'B': make_light('rimB', 'SPOT', (1.0, 0.78, 0.55))}
+    fill = make_light('fill', 'SPOT', (0.85, 0.88, 1.0), 1.5); fill.data.spot_size = math.radians(30)
     camd = bpy.data.cameras.new('Cam'); camd.sensor_fit = 'HORIZONTAL'; camd.sensor_width = 36.0; camd.clip_start = 0.05; camd.clip_end = 9000
     cam = bpy.data.objects.new('Cam', camd); sc.collection.objects.link(cam); sc.camera = cam
     build_s = time.time() - T0; print('BUILD %.1fs objects %d' % (build_s, len(bpy.data.objects)), flush=True)
@@ -221,17 +318,27 @@ def main():
     for n in frames:
         t1 = time.time()
         c, t = screen_to_story(n)
-        for i, (inst, cc) in enumerate(zip(cars, WD.CARS)):
-            inst['root'].location = Vector(WD.car(i, t))
-            for wo, r in inst['wheels']: wo.rotation_euler = (-(cc['y0'] + cc['v'] * t) / r, 0, 0)
-        truck['root'].location = Vector(WD.truck(t))
-        for wo, r in truck['wheels']: wo.rotation_euler = (-(WD.TRUCK_V * t) / r, 0, 0)
+        def place(tt):
+            for i, (inst, cc) in enumerate(zip(cars, WD.CARS)):
+                inst['root'].location = Vector(WD.car(i, tt))
+                for wo, r in inst['wheels']: wo.rotation_euler = (-(cc['y0'] + cc['v'] * tt) / r, 0, 0)
+            truck['root'].location = Vector(WD.truck(tt))
+            for wo, r in truck['wheels']: wo.rotation_euler = (-(WD.TRUCK_V * tt) / r, 0, 0)
+            p, q = camera_world(c, tt)
+            cam.matrix_world = Matrix.Translation(p) @ (q - p).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
+            return p
+        movers = [x['root'] for x in cars + [truck]] + [wo for x in cars + [truck] for wo, _ in x['wheels']]
+        for fr, dt_ in ((0, -1.0), (2, 1.0), (1, 0.0)):                 # コマ1=今。0と2=前後のコマ(ブラー用)
+            p = place(t + dt_ / FPS)
+            for o in movers: o.keyframe_insert('location', frame=fr); o.keyframe_insert('rotation_euler', frame=fr)
+            cam.keyframe_insert('location', frame=fr); cam.keyframe_insert('rotation_euler', frame=fr)
+        sc.frame_set(1)
         st = {who: pose_actor(who, t, actors[who], clips, RUN[who]) for who in 'AB'}
-        p, q = camera_world(c, t)
-        cam.matrix_world = Matrix.Translation(p) @ (q - p).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
+        set_wires(t, st, actors, extra)
+        place_lights(p, actors, rims, fill)
         camd.lens = 18.0 / math.tan(math.radians(c['fov']) / 2)
         if CR.P.get('dbg_top'):                        # 確認用: 谷間を真上から
-            camd.type = 'ORTHO'; camd.ortho_scale = 130; cam.matrix_world = Matrix.Translation((80, 668, 150))
+            camd.type = 'ORTHO'; camd.ortho_scale = 130; cam.animation_data_clear(); cam.matrix_world = Matrix.Translation((80, 668, 150))
         sc.render.filepath = os.path.join(os.path.abspath(a['out']), 'f%04d' % n)
         t2 = time.time(); bpy.ops.render.render(write_still=True); dt = time.time() - t2
         hw = {who: list(actors[who][1].matrix_world @ actors[who][1].pose.bones['pelvis'].head) for who in 'AB'}

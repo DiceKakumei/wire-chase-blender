@@ -98,10 +98,13 @@ class Track:
 
 # ---- 谷間(city.json の通り: 高架の右、y≈666 を東へ。北=61mの塔と30.8mの集合住宅、南=36mと45mの集合住宅) ----
 STREET_Y = 666.0
-WALLS = [(674.0, 48, 78, 49.0, +1),     # 北: 塔(61m) の南面
-         (668.0, 83, 108, 18.8, +1),    # 北: 集合住宅(30.8m) の南面 = 最後の屋上
-         (663.0, 48, 60, 24.2, -1),     # 南: 集合住宅(36.2m) の北面
-         (657.0, 73, 99, 33.0, -1)]     # 南: 集合住宅(45m) の北面
+WALLS = [(674.2, 49, 77.8, 49.0, +1, 675.6),     # 北: 塔(61m) の南面。 (x0でのy, x0, x1, 上端z, 向き, x1でのy) = city.json の多角形の辺
+         (671.3, 83, 103.2, 18.8, +1, 668.3),   # 北: 集合住宅(30.8m) の南面 = 最後の屋上
+         (663.3, 48, 58.2, 24.2, -1, 663.3),    # 南: 集合住宅(36.2m) の北面
+         (656.5, 73.1, 99.4, 33.0, -1, 653.6)]  # 南: 集合住宅(45m) の北面(斜め)
+def wall_y(w, x):
+    y0, x0, x1, zt, s, y1 = w
+    return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
 ROOF = dict(x0=84.0, x1=107.0, y0=669.0, y1=696.0, z=18.8)   # 屋上(集合住宅 30.8m。縁から0.5〜1m内側)
 def street_floor(anc):
     return GROUND_Z + HAND_FEET + 3.5     # 手がここより下へ行かないよう巻き取る(足が地面+3.5m)
@@ -109,7 +112,9 @@ def street_floor(anc):
 
 def street_clamp(p, v, pad=0.6):
     """谷間の壁の中へ入らない(体の半径ぶん手前で止め、壁へ向かう速さを消す)"""
-    for wy, x0, x1, zt, s in WALLS:
+    for w in WALLS:
+        wy0, x0, x1, zt, s, wy1 = w
+        wy = wall_y(w, p[0])
         if x0 <= p[0] <= x1 and p[2] < zt:
             if s < 0 and p[1] < wy + pad: p = p.copy(); p[1] = wy + pad; v = v.copy(); v[1] = max(v[1], 0.0)
             if s > 0 and p[1] > wy - pad: p = p.copy(); p[1] = wy - pad; v = v.copy(); v[1] = min(v[1], 0.0)
@@ -118,9 +123,10 @@ def street_clamp(p, v, pad=0.6):
 
 def pick_anchor(p, side, ahead=13.0, walls=WALLS):
     best = None
-    for wy, x0, x1, zt, s in walls:
+    for w in walls:
+        wy0, x0, x1, zt, s, wy1 = w
         if s != side: continue
-        ax = min(max(p[0] + ahead, x0 + 1), x1 - 1)
+        ax = min(max(p[0] + ahead, x0 + 1), x1 - 1); wy = wall_y(w, ax)
         if ax < p[0] + 5: continue
         az = min(zt - 1.0, p[2] + 18.0)
         if az < p[2] + 4: continue

@@ -15,39 +15,39 @@ CITY = r'G:/マイドライブ/newCom/1_アプリ開発/AIの作業場/アセッ
 # ---- カット表(screen=画面の尺, t0=話の時刻の始まり, key=決めコマの話の時刻) ----
 # cam: (追う物, 位置のずれ) / look: (見る物, ずれ)。物: truck / A / B / world
 CUTS = [
- dict(id='C1', dur=3.0, t0=0.0, key=1.5, size='ロング', cam=('truck', (22, -6, 9)), look=('truck', (0, 2, 1.5)), fov=50,
-      txt='高架を走る箱型トラック。荷台の前でBが片膝をつく', sfx='風・エンジン'),
- dict(id='C2', dur=2.0, t0=3.6, key=4.6, size='フル', cam=('A', (12, -4, 2.5)), look=('A', (0, 3, 1)), fov=45,
+ dict(id='C1', dur=3.0, t0=0.0, key=1.5, size='ロング', cam=('truck', (9, -4, 5.5)), look=('truck', (0, 1, 3.4)), fov=45,
+      txt='高架を走る箱型トラック。荷台の前にBが立っている', sfx='風・エンジン'),
+ dict(id='C2', dur=2.0, t0=3.6, key=4.6, size='フル', cam=('A', (-5.5, -2.5, 0.9)), look=('A', (0, 0.6, 0.8)), fov=50,
       txt='隣の車線、速いSUVの屋根にA。トラックへ追いつく', sfx='風切り'),
- dict(id='C3', dur=1.5, t0=5.4, key=6.4, size='ミドル', cam=('A', (7, -2, 2.2)), look=('A', (-1.5, 2.5, 1.6)), fov=50,
+ dict(id='C3', dur=1.5, t0=5.4, key=6.4, size='ミドル', cam=('A', (0.6, -3.0, 2.4)), look=('A', (1.5, 6, 1.6)), fov=55,
       txt='Aが立ち上がり、トラックの荷台の角へワイヤーを撃って跳ぶ', sfx='射出・刺さる'),
- dict(id='C4', dur=2.0, t0=6.9, key=7.6, size='フル', cam=('truck', (16, -5, 4)), look=('truck', (0, -3, 3)), fov=50,
+ dict(id='C4', dur=2.0, t0=6.9, key=7.6, size='フル', cam=('truck', (3.6, 1.0, 4.4)), look=('A', (0, 0, 1.0)), fov=55,
       txt='巻き取りながら振られて、荷台の後ろに着地(膝を深く)', sfx='巻き取り・着地'),
- dict(id='C5', dur=1.5, t0=8.9, key=9.6, size='ミドル', cam=('B', (1.3, 2.4, 2.0)), look=('A', (0, 0, 1.2)), fov=45,
+ dict(id='C5', dur=1.5, t0=8.9, key=9.1, size='ミドル', cam=('B', (1.3, 2.4, 2.0)), look=('A', (0, 0, 1.0)), fov=45,
       txt='着地の音でBが振り向き、立ち上がる(Bの肩越し)', sfx='—'),
- dict(id='C6', dur=2.0, t0=10.4, key=11.4, size='フル', cam=('truck', (8, -1, 3.2)), look=('truck', (0, -1, 3.8)), fov=50,
+ dict(id='C6', dur=2.0, t0=10.4, key=11.4, size='フル', cam=('truck', (8, -1, 4.2)), look=('truck', (0, -1, 3.9)), fov=50,
       txt='荷台の上で向き合う。風で服がはためく', sfx='風'),
- dict(id='C7', dur=3.5, t0=12.0, key=13.8, size='ミドル', cam=('truck', (6, -1, 1.5)), look=('truck', (0, -1, 3.6)), fov=55,
+ dict(id='C7', dur=3.5, t0=12.0, key=12.5, size='ミドル', cam=('truck', (5, -1, 3.6)), look=('truck', (0, -1, 3.9)), fov=50,
       txt='Aのパンチ→Bが受けて蹴り返す→Aが荷台の端へよろける', sfx='打撃2'),
- dict(id='C8', dur=1.5, t0=16.8, key=17.6, size='アップ', cam=('B', (4.5, 1.8, 1.8)), look=('B', (0.3, 0, 1.2)), fov=35,
+ dict(id='C8', dur=1.5, t0=16.8, key=17.6, size='アップ', cam=('B', (-2.2, -0.9, 1.8)), look=('B', (3, 0, 1.3)), fov=50,
       txt='Bが右のビル街へ手首のランチャーを向ける', sfx='射出'),
- dict(id='C9', dur=3.0, t0=18.4, key=19.9, size='ロング', cam=('world', (40, 615, 6)), look=('world', (12, 650, 2)), fov=55,
+ dict(id='C9', dur=3.0, t0=18.4, key=19.9, size='ロング', cam=('mid', (-4, -9, 3)), look=('mid', (3, 2, 0)), fov=55,
       txt='Bが高架の外へ。少し遅れてAも跳ぶ(2本のワイヤー)', sfx='風切り'),
- dict(id='C10', dur=3.0, t0=21.4, key=22.6, size='ロング', cam=('world', (38, 666, -10.2)), look=('world', (70, 664, 6)), fov=70,
+ dict(id='C10', dur=3.0, t0=21.4, key=22.6, size='ロング', cam=('A', (-6, -1.5, 2.5)), look=('B', (0, 0, 1)), fov=60,
       txt='ビルの谷間を、左右の壁へ交互に掛けて進む(地上から見上げ)', sfx='風切り×2'),
- dict(id='C11', dur=2.0, t0=24.6, key=25.3, size='フル', cam=('world', (84, 667, 5)), look=('world', (97, 659, 4.5)), fov=55,
+ dict(id='C11', dur=2.0, t0=24.6, key=25.35, size='フル', cam=('mid', (5, 1, 1.2)), look=('mid', (0, 0, 0.5)), fov=45,
       txt='すれ違いざま、AがBを空中で蹴る→Bは向かいの壁へ', sfx='打撃・壁'),
- dict(id='C12', dur=2.0, t0=25.4, key=26.15, size='フル', cam=('world', (85, 667, 9)), look=('world', (97, 658, 11)), fov=55,
+ dict(id='C12', dur=2.0, t0=25.4, key=26.15, size='フル', cam=('mid', (3, 9, 0)), look=('mid', (-1, -2, 1)), fov=55,
       txt='Bが壁を蹴って跳ね返り、手刀でAのワイヤーを切る', sfx='切れる音'),
- dict(id='C13', dur=2.0, t0=26.1, key=26.7, size='フル', cam=('A', (-6, 6, 1)), look=('A', (0, 0, 0)), fov=60,
+ dict(id='C13', dur=2.0, t0=26.1, key=26.7, size='フル', cam=('A', (-3, 3, -2.5)), look=('A', (0, 0, 1.2)), fov=55,
       txt='Aが落ちる→地面の手前で別の壁へ撃って立て直す', sfx='風・射出'),
- dict(id='C14', dur=3.0, t0=27.4, key=29.6, size='ミドル', cam=('world', (94, 664, 22)), look=('world', (94, 676, 19.8)), fov=55,
+ dict(id='C14', dur=3.0, t0=27.4, key=29.1, size='ミドル', cam=('world', (96.1, 671.5, 20.4)), look=('world', (96.1, 675.8, 19.8)), fov=50,
       txt='屋上に2人が着地→パンチの連打', sfx='着地・打撃3'),
- dict(id='C15', dur=2.0, t0=31.4, key=32.95, size='ミドル', cam=('A', (-1.6, -2.4, 2.1)), look=('B', (0, 0, 1.0)), fov=45,
+ dict(id='C15', dur=2.0, t0=31.4, key=32.2, size='ミドル', cam=('A', (-1.5, -2.2, 1.8)), look=('B', (0, 0, 1.1)), fov=50,
       txt='Bの大きな蹴り→Aがかわして、Bの足へワイヤーを撃つ', sfx='射出'),
- dict(id='C16', dur=2.5, t0=33.4, key=34.1, size='フル', cam=('world', (93, 670.5, 19.3)), look=('world', (95, 676, 19.4)), fov=60,
+ dict(id='C16', dur=2.5, t0=33.4, key=34.0, size='フル', cam=('world', (95.0, 670.0, 20.6)), look=('world', (94.9, 675.5, 19.3)), fov=60,
       txt='Aがワイヤーを引く→Bが倒れ、足を縛られる', sfx='倒れる音'),
- dict(id='C17', dur=3.5, t0=35.9, key=37.0, size='ロング', cam=('world', (122, 702, 31)), look=('world', (92, 674, 19)), fov=55,
+ dict(id='C17', dur=3.5, t0=35.9, key=37.0, size='ロング', cam=('world', (96.5, 669.8, 21.5)), look=('world', (95.0, 675.5, 18.6)), fov=50, cam2=('world', (122, 702, 31)), look2=('world', (95, 676, 19)),
       txt='立つAと倒れたB。奥に高架の光の流れ。最後の2秒にクレジット', sfx='街の環境音'),
 ]
 
@@ -58,8 +58,7 @@ def _obj(name, t):
     return np.zeros(3)
 
 def camera(c, t):
-    p = (_obj(c['cam'][0], t) + np.array(c['cam'][1], float)) if c['cam'][0] != 'world' else np.array(c['cam'][1], float)
-    q = (_obj(c['look'][0], t) + np.array(c['look'][1], float)) if c['look'][0] != 'world' else np.array(c['look'][1], float)
+    p, q = cam_pq(c, t)
     f = q - p; f /= np.linalg.norm(f)
     r = np.cross(f, [0, 0, 1.0]); r /= np.linalg.norm(r); u = np.cross(r, f)
     return p, f, r, u, c['fov']
