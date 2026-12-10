@@ -197,8 +197,8 @@ def set_wires(t, st, actors, extra):
     """ワイヤーを張る(2人の姿勢が決まってから)。 extra = 切れたワイヤーの端2本と火花"""
     cutA, cutB, spark = extra
     cutA.hide_render = cutB.hide_render = True; spark.hide_render = True
-    ring = bpy.data.objects.get('B_launcher_ring')
-    if ring: ring.hide_render = abs(t - ST.CUT_T) < 0.35                 # 手刀の手が顔の前に来るので、射出器の光で顔が光らないように
+    for ring in [o for o in bpy.data.objects if o.name.startswith('B_launcher_ring')]:
+        ring.hide_render = abs(t - ST.CUT_T) < 0.35                 # 手刀の手が顔の前に来るので、射出器の光で顔が光らないように
     if abs(t - ST.CUT_T) < 0.35:                                        # 手刀の前後はBの手をAのワイヤー上へ寄せる(切る点を手に合わせる)
         armB = actors['B'][1]; bh = hand_w(armB); w = 0.5 + 0.5 * math.cos(math.pi * (t - ST.CUT_T) / 0.35)
         armB.matrix_world = Matrix.Translation((cut_point(bh) - bh) * w) @ armB.matrix_world; bpy.context.view_layer.update()
@@ -215,7 +215,7 @@ def set_wires(t, st, actors, extra):
     if sA.get('cut') is not None and t - ST.CUT_T < 0.6:              # Bの手刀で切れたワイヤー: 手側と支点側の2本が垂れる
         h0, anc = Vector(sA['cut'][0]), Vector(sA['cut'][1]); k = (t - ST.CUT_T) / 0.6
         hw = hand_w(actors['A'][1]); c = hand_w(actors['B'][1])   # 切れ目=Bの手刀の位置
-        set_wire(cutA, hw, hw + (c - h0).normalized() * 0.7 + Vector((0, 0, 0.3 * k)), claw=False)   # 手首に残る短い切れ端(長さ一定)
+        if k < 0.6: set_wire(cutA, hw, hw + (c - h0).normalized() * 0.7 + Vector((0, 0, 0.3 * k)), claw=False)   # 手首に残る短い切れ端(長さ一定、0.36秒で外れて消える)
         kb = min(1.0, (t - ST.CUT_T) / 0.12)                            # 支点側は素早く跳ね戻って垂れる
         set_wire(cutB, anc, c + (anc - c) * 0.5 * kb + Vector((0, 0, -3.0 * kb)), claw=False)
     if abs(t - ST.CUT_T) < 0.05:                                        # 切れる瞬間の火花はBの手に
