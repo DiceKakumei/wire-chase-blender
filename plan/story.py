@@ -96,16 +96,16 @@ def B(t):
 def A(t):
     if A_JUMP_T <= t < A_LAND_T:   # 跳んで巻き取りに引かれ、放物線で荷台へ(振り子のままだと最下点で足が路面より下に入る)
         p0 = _row(A1, A_JUMP_T - 0.01)[1:4] - np.array([0, 0, HAND_FEET]); p1 = on_roof(A_LAND_T, A_ROOFKEYS[0][1], A_ROOFKEYS[0][2])
-        p, sp = _arc(p0, p1, A_JUMP_T, A_LAND_T, t, 0.6)
+        p, sp = _arc(p0, p1, A_JUMP_T, A_LAND_T, t, 0.25)
         g = REAR(t) - p; gh = np.array([g[0], g[1], 0.0]); gh /= max(np.linalg.norm(gh), 1e-6)
-        up = gh * 0.55 * (1 - sp) + np.array([0, 0, 1.0])          # ワイヤーに引かれてトラック側へ体が倒れる
-        return dict(feet=p, yaw=0.0, pose='jump', hand=None, anchor=None, up=up, wire_to=REAR(t) if sp < 0.85 else None)
+        up = gh * 1.1 * (1 - sp) + np.array([0, 0, 1.0])          # ワイヤーに引かれてトラック側へ体が倒れる
+        return dict(feet=p, yaw=math.atan2(gh[0], gh[1]) - 0.5, pose='aim', hand=None, anchor=None, up=up, wire_to=REAR(t) if sp < 0.85 else None)
     if t < A_LAND_T:
         r = _row(A1, t)
         if r[10] == 2:
             v = CARS[0]
             f = r[1:4] - np.array([0, 0, HAND_FEET]); g = REAR(t) - f
-            return dict(feet=f, yaw=math.atan2(g[0], g[1]) + 0.4 if t >= 5.6 else 0.0,     # 狙うときはトラックの荷台の角へ向く
+            return dict(feet=f, yaw=math.atan2(g[0], g[1]) - 0.5 if t >= 5.6 else 0.0,     # 狙うときはトラックの荷台の角へ向く
                         pose='guard' if t < 5.6 else ('aim' if t < A_JUMP_T else 'fly'), hand=None, anchor=None)
         return _hang(r)
     if t < A_JUMP2_T:

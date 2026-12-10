@@ -205,11 +205,11 @@ def set_wires(t, st, actors, extra):
     sA = st['A']
     if sA.get('cut') is not None and t - ST.CUT_T < 0.6:              # Bの手刀で切れたワイヤー: 手側と支点側の2本が垂れる
         h0, anc = Vector(sA['cut'][0]), Vector(sA['cut'][1]); k = (t - ST.CUT_T) / 0.6
-        hw = hand_w(actors['A'][1]); c = cut_point(hand_w(actors['B'][1]))
+        hw = hand_w(actors['A'][1]); c = hand_w(actors['B'][1])   # 切れ目=Bの手刀の位置
         set_wire(cutA, hw, hw + (c - h0) * (1 - 0.5 * k) + Vector((0, 0, 1.0 * k)), claw=False)   # 落ちるAの手から上へなびく
         set_wire(cutB, anc, c + Vector((0, 0, -3.0 * k)) + (anc - c) * 0.4 * k, claw=False)
-    if abs(t - ST.CUT_T) < 0.09:                                        # 切れる瞬間の火花は切れ目に
-        spark.location = cut_point(hand_w(actors['B'][1])); spark.scale = (0.5, 0.5, 0.5); spark.hide_render = False
+    if abs(t - ST.CUT_T) < 0.15:                                        # 切れる瞬間の火花はBの手に
+        spark.location = hand_w(actors['B'][1]); spark.scale = (0.5, 0.5, 0.5); spark.hide_render = False
 
 
 def cut_point(bh):
