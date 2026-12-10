@@ -29,7 +29,7 @@ P2C = {
     'kneel': ('kneeling', 'loop'), 'stand': ('mma idle', 'loop'), 'guard': ('mma idle', 'loop'),
     'crouch': ('mid-air falling to a hard landing', ('fix', 0.75)), 'punch': ('punch combo', 'once'),
     'kick': ('mma kick', 'once'), 'fall': ('stumble backwards', 'once'), 'lie': ('falling flat on face', ('fix', 1.0)),
-    'aim': ('shooting pistol', ('fix', 0.55)), 'jump': ('standing jump running', ('fix', 0.45)),
+    'aim': ('disarmed', ('fix', 0.5)), 'jump': ('standing jump running', ('fix', 0.45)),
     'look': ('nervously looking around left to right -  loop', 'loop'), 'hit': ('standing react large from front', 'once'),
     'upper': ('uppercut', 'once'), 'duck': ('standing to a crouched cover position', ('fix', 0.9)), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
 }
@@ -254,11 +254,11 @@ def make_spark():
     rnd = random.Random(3); vs = []; fs = []
     for k in range(26):
         d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.4, 1))).normalized()
-        a = d * rnd.uniform(0.03, 0.1); b = d * rnd.uniform(0.15, 0.45); side = d.orthogonal().normalized() * 0.006
+        a = d * rnd.uniform(0.03, 0.1); b = d * rnd.uniform(0.25, 0.6); side = d.orthogonal().normalized() * 0.0025
         i = len(vs); vs += [a - side, a + side, b + side, b - side]; fs.append((i, i + 1, i + 2, i + 3))
     me = bpy.data.meshes.new('spark'); me.from_pydata([tuple(v) for v in vs], [], fs)
     m = bpy.data.materials.new('spark'); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']
-    bs.inputs['Base Color'].default_value = (1, 0.8, 0.45, 1); bs.inputs['Emission Color'].default_value = (1, 0.45, 0.1, 1); bs.inputs['Emission Strength'].default_value = 12.0
+    bs.inputs['Base Color'].default_value = (1, 0.8, 0.45, 1); bs.inputs['Emission Color'].default_value = (1, 0.45, 0.1, 1); bs.inputs['Emission Strength'].default_value = 25.0
     me.materials.append(m)
     o = bpy.data.objects.new('spark', me); bpy.context.scene.collection.objects.link(o); o.hide_render = True
     return o
@@ -266,7 +266,7 @@ def make_spark():
 
 def make_light(name, kind, col, size=0.5):
     ld = bpy.data.lights.new(name, kind); ld.color = col
-    if kind == 'SPOT': ld.spot_size = math.radians(40); ld.spot_blend = 0.6
+    if kind == 'SPOT': ld.spot_size = math.radians(40); ld.spot_blend = 1.0; ld.use_shadow = False   # 影は屋上の灯りだけが落とす(向きをそろえる)
     if hasattr(ld, 'shadow_soft_size'): ld.shadow_soft_size = size
     o = bpy.data.objects.new(name, ld); bpy.context.scene.collection.objects.link(o)
     return o
@@ -312,7 +312,7 @@ def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     a = {'frames': '36', 'out': 'out', 'samples': '16', 'res': '960x540', 'params': '{}', 'motions': 'motions'}
     for i in range(0, len(argv) - 1, 2): a[argv[i].lstrip('-')] = argv[i + 1]
-    CR.P.update(dict(city_kit=1, kit_hour=19.0, motion_blur=1, shutter=0.25))
+    CR.P.update(dict(city_kit=1, kit_hour=19.0, motion_blur=1, shutter=0.15))
     CR.P.update(json.loads(a['params'] or '{}'))
     if CR.P.get('aim_clip'): P2C['aim'] = (CR.P['aim_clip'], ('fix', CR.P.get('aim_fix', 0.5)))   # 狙う姿勢の試し描き用
     frames = CR.parse_frames(a['frames']); w, h = (int(v) for v in a['res'].split('x'))

@@ -96,7 +96,7 @@ def B(t):
 def A(t):
     if A_JUMP_T <= t < A_LAND_T:   # 跳んで巻き取りに引かれ、放物線で荷台へ(振り子のままだと最下点で足が路面より下に入る)
         p0 = _row(A1, A_JUMP_T - 0.01)[1:4] - np.array([0, 0, HAND_FEET]); p1 = on_roof(A_LAND_T, A_ROOFKEYS[0][1], A_ROOFKEYS[0][2])
-        p, sp = _arc(p0, p1, A_JUMP_T, A_LAND_T, t, 2.4)
+        p, sp = _arc(p0, p1, A_JUMP_T, A_LAND_T, t, 1.2)
         return dict(feet=p, yaw=0.0, pose='jump', hand=None, anchor=None, wire_to=REAR(t) if sp < 0.85 else None)
     if t < A_LAND_T:
         r = _row(A1, t)
@@ -132,15 +132,15 @@ def _rooftop(who, t):
     face = math.atan2(B_ROOF[0] - A_ROOF[0], B_ROOF[1] - A_ROOF[1])
     if who == 'A':
         pose = ('crouch' if t < 28.7 else 'guard' if t < 29.0 else 'upper' if 28.95 <= t < 29.6 else 'punch' if (int((t - 29.0) / 0.35) % 2 == 0 and t < 30.8) else
-                'guard' if t < 32.0 else 'duck' if t < 32.6 else 'aim' if t < 33.4 else 'guard')
-        back = np.zeros(3)
+                'guard' if t < 32.0 else 'crouch' if t < 32.6 else 'aim' if t < 33.4 else 'duck')
+        back = _sm(np.zeros(3), np.array([-0.6, -0.3, 0]), 35.5, 36.0, t)   # 最後は倒れたBから半歩離れる
         p = A_ROOF + _sm(np.zeros(3), np.array([1.0, 0.3, 0]), 28.8, 29.15, t) - _sm(np.zeros(3), np.array([1.0, 0.3, 0]), 30.5, 30.85, t) + back
         return dict(feet=p, yaw=face, pose=pose, hand=None, anchor=None,
                     wire_to=(B(t)['feet'] + np.array([0, 0, 0.15]) if 32.9 <= t < 35.8 else None))
     pose = ('crouch' if t < 28.0 else 'hit' if 29.15 <= t < 29.9 else 'guard' if t < 31.9 else 'kick' if t < 32.6 else 'guard' if t < 33.6 else
             'fall' if t < 34.2 else 'lie')
-    p = B_ROOF.copy()
-    if t >= 33.6: p = _sm(B_ROOF, B_ROOF + np.array([-0.9, -0.3, 0]), 33.6, 34.0, t)
+    p = B_ROOF + _sm(np.zeros(3), (A_ROOF - B_ROOF) * 0.3, 31.9, 32.3, t)   # 蹴りながらAへ踏み込む
+    if t >= 33.6: p = _sm(p, B_ROOF + np.array([-0.9, -0.3, 0]), 33.6, 34.0, t)
     return dict(feet=p, yaw=face + math.pi, pose=pose, hand=None, anchor=None)
 
 
