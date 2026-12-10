@@ -22,7 +22,7 @@ BONES = dict(pelvis="Hips", spine="Spine1", neck="Neck", head="Head")
 for s, side in (("L", "Left"), ("R", "Right")):
     for a, b in dict(upper_arm="Arm", forearm="ForeArm", hand="Hand", thigh="UpLeg", shin="Leg", foot="Foot").items():
         BONES[f"{a}.{s}"] = side + b
-COLOR = dict(A=(1.0, 1.0, 1.0), B=(0.07, 0.07, 0.08))     # A=明るい灰、B=黒に近い灰(赤×青の組み合わせは避ける)
+COLOR = dict(A=(1.0, 1.0, 1.0), B=(0.035, 0.035, 0.04))     # A=明るい灰、B=黒に近い灰(赤×青の組み合わせは避ける)
 
 # ポーズ -> (Mixamoの動き(ファイル名の小文字), 再生のしかた)。 loop / once / ('fix', 割合)
 P2C = {
@@ -248,22 +248,20 @@ def place_lights(cam_p, actors, rims, fill):
         lp = pc + d.normalized() * 2.6 + Vector((0, 0, 1.8))
         aim_at(rims[who], lp, pc); rims[who].data.energy = CR.P.get('rim_w', 220.0)
     mid = (pts[0] + pts[1]) / 2; lp = cam_p + Vector((0, 0, 1.2)); dist = max((mid - lp).length, 1.0)
-    aim_at(fill, lp, mid); fill.data.energy = CR.P.get('fill_w', 9.0) * dist * dist
+    aim_at(fill, lp, mid); fill.data.energy = CR.P.get('fill_w', 16.0) * dist * dist
 
 
 def clear_box(lo, hi):
     """屋上で戦う範囲(箱)の中に全部の点がある面を消す(塔屋・冷却塔などが人を隠すため)。 屋上面そのものは z が lo より下なので残る"""
     import bmesh
     lo = Vector(lo); hi = Vector(hi); n = 0
+    bpy.context.view_layer.update()                     # 親子付けしたばかりの物は、更新しないと matrix_world が単位行列のまま
     for o in list(bpy.data.objects):
         bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
         if any(max(c[k] for c in bb) < lo[k] or min(c[k] for c in bb) > hi[k] for k in range(3)): continue
-        print('CLEAR cand', o.name, o.type, getattr(o.data, 'name', None), len(o.data.vertices) if o.type == 'MESH' else '', [m.type for m in o.modifiers])
         if o.type != 'MESH': continue
         if o.data.users > 1: o.data = o.data.copy()
         bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
-        zs = sorted({round((M @ v.co).z, 1) for v in bm.verts if lo.x <= (M @ v.co).x <= hi.x and lo.y <= (M @ v.co).y <= hi.y})
-        print('CLEAR z', o.name, len(zs), zs[:30])
         inside = lambda v: all(lo[k] <= (M @ v.co)[k] <= hi[k] for k in range(3))
         kill = [f for f in bm.faces if all(inside(v) for v in f.verts) and max((M @ v.co).z for v in f.verts) > lo.z + 0.2]   # 屋上面(平ら)は残す
         if kill:
@@ -311,7 +309,7 @@ def main():
         actors[who] = (RT.Rig(arm, BONES), arm, make_wire('wire' + who), make_wire('wire2' + who))
     RUN = {who: runs(who) for who in 'AB'}
     extra = (make_wire('cutA'), make_wire('cutB'), glow_ball('spark', 0.12, (1.0, 0.8, 0.45), 60.0))
-    rims = {'A': make_light('rimA', 'SPOT', (0.75, 0.85, 1.0)), 'B': make_light('rimB', 'SPOT', (1.0, 0.78, 0.55))}
+    rims = {'A': make_light('rimA', 'SPOT', (0.75, 0.85, 1.0)), 'B': make_light('rimB', 'SPOT', (0.95, 0.93, 0.9))}
     fill = make_light('fill', 'SPOT', (0.85, 0.88, 1.0), 1.5); fill.data.spot_size = math.radians(30)
     camd = bpy.data.cameras.new('Cam'); camd.sensor_fit = 'HORIZONTAL'; camd.sensor_width = 36.0; camd.clip_start = 0.05; camd.clip_end = 9000
     cam = bpy.data.objects.new('Cam', camd); sc.collection.objects.link(cam); sc.camera = cam
