@@ -31,7 +31,7 @@ P2C = {
     'kick': ('mma kick', 'once'), 'fall': ('stumble backwards', 'once'), 'lie': ('falling flat on face', ('fix', 1.0)),
     'aim': ('disarmed', ('fix', 0.5)), 'jump': ('standing jump running', ('fix', 0.45)),
     'look': ('nervously looking around left to right -  loop', 'loop'), 'hit': ('standing react large from front', 'once'),
-    'upper': ('uppercut', 'once'), 'duck': ('standing to a crouched cover position', ('fix', 0.9)), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
+    'upper': ('uppercut', 'once'), 'duck': ('standing to a crouched cover position', ('fix', 0.9)), 'dodge': ('dodging right in place', ('fix', 0.5)), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
 }
 
 
@@ -205,17 +205,17 @@ def set_wires(t, st, actors, extra):
     sA = st['A']
     if sA.get('cut') is not None and t - ST.CUT_T < 0.6:              # Bの手刀で切れたワイヤー: 手側と支点側の2本が垂れる
         h0, anc = Vector(sA['cut'][0]), Vector(sA['cut'][1]); k = (t - ST.CUT_T) / 0.6
-        hw = hand_w(actors['A'][1]); c = cut_point()
+        hw = hand_w(actors['A'][1]); c = cut_point(hand_w(actors['B'][1]))
         set_wire(cutA, hw, hw + (c - h0) * (1 - 0.5 * k) + Vector((0, 0, 1.0 * k)), claw=False)   # 落ちるAの手から上へなびく
         set_wire(cutB, anc, c + Vector((0, 0, -3.0 * k)) + (anc - c) * 0.4 * k, claw=False)
     if abs(t - ST.CUT_T) < 0.09:                                        # 切れる瞬間の火花は切れ目に
-        spark.location = cut_point(); spark.hide_render = False
+        spark.location = cut_point(hand_w(actors['B'][1])); spark.scale = (0.5, 0.5, 0.5); spark.hide_render = False
 
 
-def cut_point():
-    """Aのワイヤーが切れる点: 切れた瞬間のワイヤー上で、Bの手(足元+1.4m)に一番近い点"""
+def cut_point(bh):
+    """Aのワイヤーが切れる点: 切れた瞬間のワイヤー上で、Bの手に一番近い点"""
     s = ST.A(ST.CUT_T + 0.001); h0, anc = Vector(s['cut'][0]), Vector(s['cut'][1])
-    bh = Vector(ST.B(ST.CUT_T)['feet']) + Vector((0, 0, 1.4)); u = anc - h0; L = u.length; u.normalize()
+    u = anc - h0; L = u.length; u.normalize()
     return h0 + u * min(max((bh - h0).dot(u), 0.3), L)
 
 
@@ -262,7 +262,7 @@ def make_spark():
         i = len(vs); vs += [a - side, a + side, b + side, b - side]; fs.append((i, i + 1, i + 2, i + 3))
     me = bpy.data.meshes.new('spark'); me.from_pydata([tuple(v) for v in vs], [], fs)
     m = bpy.data.materials.new('spark'); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']
-    bs.inputs['Base Color'].default_value = (1, 0.8, 0.45, 1); bs.inputs['Emission Color'].default_value = (1, 0.45, 0.1, 1); bs.inputs['Emission Strength'].default_value = 25.0
+    bs.inputs['Base Color'].default_value = (1, 0.8, 0.45, 1); bs.inputs['Emission Color'].default_value = (1, 0.7, 0.3, 1); bs.inputs['Emission Strength'].default_value = 25.0
     me.materials.append(m)
     o = bpy.data.objects.new('spark', me); bpy.context.scene.collection.objects.link(o); o.hide_render = True
     return o
