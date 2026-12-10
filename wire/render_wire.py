@@ -27,10 +27,11 @@ COLOR = dict(A=(0.80, 0.81, 0.83), B=(0.035, 0.035, 0.04))     # A=明るい灰�
 # ポーズ -> (Mixamoの動き(ファイル名の小文字), 再生のしかた)。 loop / once / ('fix', 割合)
 P2C = {
     'kneel': ('kneeling', 'loop'), 'stand': ('mma idle', 'loop'), 'guard': ('mma idle', 'loop'),
-    'crouch': ('mid-air falling to a hard landing', ('fix', 0.7)), 'punch': ('punch combo', 'once'),
+    'crouch': ('mid-air falling to a hard landing', ('fix', 0.75)), 'punch': ('punch combo', 'once'),
     'kick': ('mma kick', 'once'), 'fall': ('stumble backwards', 'once'), 'lie': ('falling flat on face', ('fix', 1.0)),
     'aim': ('shooting pistol', ('fix', 0.55)), 'jump': ('standing jump running', ('fix', 0.45)),
-    'look': ('nervously looking around left to right -  loop', 'loop'), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
+    'look': ('nervously looking around left to right -  loop', 'loop'), 'hit': ('standing react large from front', 'once'),
+    'upper': ('uppercut', 'once'), 'duck': ('standing to a crouched cover position', ('fix', 0.9)), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
 }
 
 
@@ -48,8 +49,10 @@ def state(who, t):
     if who == 'A' and ST.A_JUMP_T <= t < ST.A_LAND_T: air = True
     key = s['pose']
     if air and key == 'kick': clip = ('flying kick', ('fix', 0.45))
+    elif who == 'B' and air and abs(t - ST.CUT_T) < 0.12: clip = ('flying knee punch combo', ('fix', 0.55))   # 空中の手刀
     elif who == 'A' and air and key == 'fall' and ST.CUT_T <= t < 26.75: clip = ('flying back death', ('fix', 0.25))   # 切られて背中から落ちる
     elif air and key in ('fall', 'punch'): clip = ('mid-air falling idle', 'loop')
+    elif who == 'B' and key in ('fall', 'lie') and t > 35.9: clip = ('falling flat on face', ('fix', 1.0))   # 最後は手足を伸ばしてうつ伏せ
     elif who == 'B' and key in ('fall', 'lie') and t > 33.0: clip = ('flying back death', 'once')
     else: clip = P2C[key]
     return s, air, clip
@@ -73,7 +76,7 @@ def camera_world(c, t):
 # ------------------------------------------------------------------------------------------------
 def load_clips(folder):
     clips = {}
-    need = {v[0] for v in P2C.values()} | {'flying kick', 'flying back death'}
+    need = {v[0] for v in P2C.values()} | {'flying kick', 'flying back death', 'flying knee punch combo'}
     for p in sorted(glob.glob(os.path.join(folder, '**', '*.fbx'), recursive=True)):
         n = os.path.basename(p)[:-4].lower()
         if n in need and n not in clips:
@@ -94,7 +97,7 @@ def build_actor(name):
             bs = next(nd for nd in m2.node_tree.nodes if nd.type == 'BSDF_PRINCIPLED')
             src = bs.inputs['Base Color']
             mx = m2.node_tree.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'
-            mx.blend_type = 'MULTIPLY' if name == 'B' else 'MIX'; mx.inputs[0].default_value = 1.0 if name == 'B' else 0.85
+            mx.blend_type = 'MULTIPLY' if name == 'B' else 'MIX'; mx.inputs[0].default_value = 1.0
             mx.inputs[7].default_value = (*COLOR[name], 1)
             if src.links: m2.node_tree.links.new(src.links[0].from_socket, mx.inputs[6])
             else: mx.inputs[6].default_value = src.default_value
@@ -255,7 +258,7 @@ def make_spark():
         i = len(vs); vs += [a - side, a + side, b + side, b - side]; fs.append((i, i + 1, i + 2, i + 3))
     me = bpy.data.meshes.new('spark'); me.from_pydata([tuple(v) for v in vs], [], fs)
     m = bpy.data.materials.new('spark'); m.use_nodes = True; bs = m.node_tree.nodes['Principled BSDF']
-    bs.inputs['Base Color'].default_value = (1, 0.8, 0.45, 1); bs.inputs['Emission Color'].default_value = (1, 0.75, 0.35, 1); bs.inputs['Emission Strength'].default_value = 40.0
+    bs.inputs['Base Color'].default_value = (1, 0.8, 0.45, 1); bs.inputs['Emission Color'].default_value = (1, 0.45, 0.1, 1); bs.inputs['Emission Strength'].default_value = 12.0
     me.materials.append(m)
     o = bpy.data.objects.new('spark', me); bpy.context.scene.collection.objects.link(o); o.hide_render = True
     return o
@@ -281,7 +284,7 @@ def place_lights(cam_p, actors, rims, fill):
         d = pc - cam_p; d.z = 0
         if d.length < 1e-3: d = Vector((0, 1, 0))
         lp = pc + d.normalized() * 2.6 + Vector((0, 0, 1.8))
-        aim_at(rims[who], lp, pc); rims[who].data.energy = CR.P.get('rim_w', 220.0)
+        aim_at(rims[who], lp, pc); rims[who].data.energy = CR.P.get('rim_w', 220.0) * (2.0 if who == 'B' else 1.0)   # 黒いBは縁光を強く
     mid = (pts[0] + pts[1]) / 2; lp = cam_p + Vector((0, 0, 1.2)); dist = max((mid - lp).length, 1.0)
     aim_at(fill, lp, mid); fill.data.energy = CR.P.get('fill_w', 16.0) * dist * dist
 
@@ -346,8 +349,8 @@ def main():
     RUN = {who: runs(who) for who in 'AB'}
     extra = (make_wire('cutA'), make_wire('cutB'), make_spark())
     rims = {'A': make_light('rimA', 'SPOT', (0.75, 0.85, 1.0)), 'B': make_light('rimB', 'SPOT', (0.95, 0.93, 0.9))}
-    fill = make_light('fill', 'SPOT', (0.85, 0.88, 1.0), 1.5); fill.data.spot_size = math.radians(30); fill.data.use_shadow = False   # 影の向きは屋上の灯り1つにそろえる
-    roof_lamp = make_light('roof_lamp', 'AREA', (1.0, 0.86, 0.68)); roof_lamp.data.size = 1.2; roof_lamp.data.energy = CR.P.get('roof_w', 2500.0)
+    fill = make_light('fill', 'SPOT', (0.85, 0.88, 1.0), 1.5); fill.data.spot_size = math.radians(45); fill.data.spot_blend = 1.0; fill.data.use_shadow = False   # 影の向きは屋上の灯り1つにそろえる
+    roof_lamp = make_light('roof_lamp', 'AREA', (1.0, 0.86, 0.68)); roof_lamp.data.size = 1.2; roof_lamp.data.energy = CR.P.get('roof_w', 1300.0)
     aim_at(roof_lamp, Vector((101.5, 682.0, 24.0)), Vector((95.5, 675.5, 19.0)))      # 屋上の塔屋の灯り(戦う所を斜め上から)
     camd = bpy.data.cameras.new('Cam'); camd.sensor_fit = 'HORIZONTAL'; camd.sensor_width = 36.0; camd.clip_start = 0.05; camd.clip_end = 9000
     cam = bpy.data.objects.new('Cam', camd); sc.collection.objects.link(cam); sc.camera = cam
