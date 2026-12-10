@@ -263,7 +263,7 @@ def clear_box(lo, hi):
         if o.data.users > 1: o.data = o.data.copy()
         bm = bmesh.new(); bm.from_mesh(o.data); M = o.matrix_world
         inside = lambda v: all(lo[k] <= (M @ v.co)[k] <= hi[k] for k in range(3))
-        kill = [f for f in bm.faces if all(inside(v) for v in f.verts)]
+        kill = [f for f in bm.faces if all(inside(v) for v in f.verts) and max((M @ v.co).z for v in f.verts) > lo.z + 0.2]   # 屋上面(平ら)は残す
         if kill:
             bmesh.ops.delete(bm, geom=kill, context='FACES'); bm.to_mesh(o.data); n += len(kill)
         bm.free()
@@ -296,7 +296,7 @@ def main():
     CR.P['_cam_pts'] = cam_pts(frames); CR.P['_cam_pts_all'] = cam_pts(range(0, NFR, 3))
     import city
     city.build(CR)
-    R = WD.ROOF; clear_box((R['x0'] + 0.5, R['y0'] + 0.5, R['z'] + 0.15), (R['x1'] - 0.5, R['y1'] - 0.5, R['z'] + 12))
+    R = WD.ROOF; clear_box((R['x0'] + 0.5, R['y0'] + 0.5, R['z'] - 0.1), (R['x1'] - 0.5, R['y1'] - 0.5, R['z'] + 12))
     # 車
     protos = {n: CR.build_proto(n) for n in ('veh_sedan', 'veh_suv', 'veh_hatch', 'veh_truck')}
     cars = [CR.instance(protos[c['kind']], 'Car%d' % i, color=CR.SUV_VARS[i % len(CR.SUV_VARS)]) for i, c in enumerate(WD.CARS)]
@@ -332,9 +332,20 @@ def main():
             p = place(t + dt_ / FPS)
             for o in movers: o.keyframe_insert('location', frame=fr); o.keyframe_insert('rotation_euler', frame=fr)
             cam.keyframe_insert('location', frame=fr); cam.keyframe_insert('rotation_euler', frame=fr)
+        # 人物・ワイヤーも前後のコマの位置にキーを打つ(カメラと一緒に動く。打たないとブラーで流れて消える)
+        wires = [x for who in 'AB' for x in actors[who][2:4]] + list(extra[:2])
+        dyn = [actors[w][1] for w in 'AB'] + wires + [bpy.data.objects[x['claw']] for x in wires] + [extra[2]]
+        for o in dyn: o.animation_data_clear(); o.rotation_mode = 'QUATERNION'
+        qprev = {}
+        for fr, dt_ in ((0, -1.0), (2, 1.0), (1, 0.0)):
+            tt = t + dt_ / FPS
+            st = {who: pose_actor(who, tt, actors[who], clips, RUN[who]) for who in 'AB'}
+            set_wires(tt, st, actors, extra)
+            for o in dyn:
+                if o.name in qprev and o.rotation_quaternion.dot(qprev[o.name]) < 0: o.rotation_quaternion = -o.rotation_quaternion
+                qprev.setdefault(o.name, o.rotation_quaternion.copy())
+                for k in ('location', 'rotation_quaternion', 'scale', 'hide_render'): o.keyframe_insert(k, frame=fr)
         sc.frame_set(1)
-        st = {who: pose_actor(who, t, actors[who], clips, RUN[who]) for who in 'AB'}
-        set_wires(t, st, actors, extra)
         place_lights(p, actors, rims, fill)
         camd.lens = 18.0 / math.tan(math.radians(c['fov']) / 2)
         if CR.P.get('dbg_top'):                        # 確認用: 谷間を真上から
