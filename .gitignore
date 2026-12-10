@@ -1,0 +1,5 @@
+plan/out/
+__pycache__/
+*.pyc
+assets/veh_*/
+motions/

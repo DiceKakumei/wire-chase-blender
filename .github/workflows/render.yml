@@ -1,0 +1,95 @@
+name: Render (wire chase)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag: {required: true}
+      frames: {default: '0-959'}
+      chunks: {default: '20'}
+      samples: {default: '16'}
+      res: {default: '960x540'}
+      params: {default: '{}'}
+      video: {default: '1'}
+
+permissions:
+  contents: write
+
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - id: p
+        env:
+          FR: ${{ inputs.frames }}
+          N: ${{ inputs.chunks }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --title "${{ inputs.tag }}" --notes "frames=$FR samples=${{ inputs.samples }} res=${{ inputs.res }}" || true
+          python3 - <<'E' >> "$GITHUB_OUTPUT"
+          import os, json
+          fs = []
+          for p in os.environ['FR'].split(','):
+              p = p.strip()
+              if not p: continue
+              if '-' in p: a, b = p.split('-'); fs += list(range(int(a), int(b) + 1))
+              else: fs.append(int(p))
+          n = max(1, min(int(os.environ['N']), len(fs)))
+          parts = [','.join(map(str, fs[i * len(fs) // n:(i + 1) * len(fs) // n])) for i in range(n)]
+          print('parts=' + json.dumps(parts))
+          E
+  render:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        frames: ${{ fromJSON(needs.prep.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        id: bcache
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - name: Download Blender
+        if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          for u in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.nluug.nl/pub/graphics/blender/release https://mirror.clarkson.edu/blender/release; do
+            curl -L -f --retry 3 -o blender.tar.xz "$u/Blender5.0/blender-5.0.1-linux-x64.tar.xz" && tar -xf blender.tar.xz && break
+            echo "failed: $u"; rm -rf blender.tar.xz blender-5.0.1-linux-x64
+          done
+          mv blender-5.0.1-linux-x64 blender
+      - name: Libs
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
+      - name: Assets (draft release, not public)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download assets -R "$GITHUB_REPOSITORY" -p veh.zip -p motions.zip
+          unzip -q veh.zip -d assets && mkdir motions && unzip -q motions.zip -d motions
+      - name: Render
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          F="${{ matrix.frames }}"; FIRST="${F%%,*}"
+          ./blender/blender -b --factory-startup --python-exit-code 1 --python wire/render_wire.py -- --frames "$F" --out out --samples ${{ inputs.samples }} --res ${{ inputs.res }} --motions motions --params '${{ inputs.params }}' 2>&1 | tee out_log.txt
+          mkdir -p out && cp out_log.txt out/run_$FIRST.txt
+          (cd out && zip -q -0 ../part_$FIRST.zip *) && gh release upload "${{ inputs.tag }}" part_$FIRST.zip --clobber -R "$GITHUB_REPOSITORY"
+  join:
+    needs: render
+    if: always() && inputs.video == '1'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-cjk && pip install -q pillow
+          gh release download "${{ inputs.tag }}" -p 'part_*.zip' -R "$GITHUB_REPOSITORY"
+          mkdir f && for z in part_*.zip; do unzip -q -o "$z" -d f; done
+          python3 wire/join.py f "${{ inputs.frames }}"
+          for x in film.mp4 sheet.jpg; do [ -f $x ] && gh release upload "${{ inputs.tag }}" $x --clobber -R "$GITHUB_REPOSITORY"; done
