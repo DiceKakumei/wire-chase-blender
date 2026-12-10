@@ -134,7 +134,7 @@ def _rooftop(who, t):
         pose = ('crouch' if t < 28.7 else 'guard' if t < 29.0 else 'punch' if (int((t - 29.0) / 0.35) % 2 == 0 and t < 30.8) else
                 'guard' if t < 32.0 else 'crouch' if t < 32.5 else 'aim' if t < 33.4 else 'stand')
         back = np.zeros(3)
-        p = A_ROOF + _sm(np.zeros(3), np.array([0.5, 0.15, 0]), 28.8, 29.15, t) - _sm(np.zeros(3), np.array([0.5, 0.15, 0]), 30.5, 30.85, t) + back
+        p = A_ROOF + _sm(np.zeros(3), np.array([1.0, 0.3, 0]), 28.8, 29.15, t) - _sm(np.zeros(3), np.array([1.0, 0.3, 0]), 30.5, 30.85, t) + back
         return dict(feet=p, yaw=face, pose=pose, hand=None, anchor=None,
                     wire_to=(B(t)['feet'] + np.array([0, 0, 0.15]) if 32.9 <= t < 35.8 else None))
     pose = ('crouch' if t < 28.0 else 'fall' if 29.22 <= t < 29.5 else 'guard' if t < 31.9 else 'kick' if t < 32.6 else 'guard' if t < 33.6 else
