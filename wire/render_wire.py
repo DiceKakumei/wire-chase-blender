@@ -30,7 +30,7 @@ P2C = {
     'crouch': ('mid-air falling to a hard landing', ('fix', 0.62)), 'punch': ('punch combo', 'once'),
     'kick': ('mma kick', 'once'), 'fall': ('stumble backwards', 'once'), 'lie': ('falling flat on face', ('fix', 1.0)),
     'aim': ('shooting pistol', ('fix', 0.55)), 'jump': ('standing jump running', ('fix', 0.45)),
-    'look': ('nervously looking around left to right loop', 'loop'), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
+    'look': ('nervously looking around left to right -  loop', 'loop'), 'hang': ('hanging idle', 'loop'), 'fly': ('mid-air falling idle', 'loop'),
 }
 
 
